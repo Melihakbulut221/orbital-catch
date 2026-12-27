@@ -52,3 +52,7 @@ Run `make test` with a C++20 compiler. On macOS, `make test-mac` also tests the 
 ## License and credits
 
 The [MIT License](LICENSE) covers the original code, documentation and project artwork to the extent the contributors hold the rights. [Third-party notices](THIRD_PARTY_NOTICES.md) describe the exceptions for the wrapper and legacy icons. Orbital Catch is an independent game. Its simulation is intended for play.
+
+## Code signing policy
+
+See the [code signing policy](docs/signing.md) for the publisher, Android certificate and release checks. The [privacy policy](docs/signing.md#privacy-policy) covers progress, backups and sharing.

@@ -49,3 +49,7 @@ macOS üzerinde ek arayüz ve yerel kayıt kontrolleri için make test-mac kulla
 ## Lisans
 
 Özgün kod, belgeler ve hakları katkıda bulunanlara ait olan görseller [MIT lisansıyla](LICENSE) sunulur. Harici bileşenlerin koşullarını [üçüncü taraf bildirimlerinde](THIRD_PARTY_NOTICES.md) bulabilirsin.
+
+## İmza ve gizlilik
+
+[Yayın imzası](docs/signing.md) ve [gizlilik politikası](docs/signing.md#privacy-policy) oyun kayıtlarını, yedeklemeyi ve paylaşımı açıklar.
