@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Mechazilla Lattice Tower -->
+    <path
+        android:fillColor="#FF2E3440"
+        android:pathData="M31,26h8v62h-8z" />
+    <path
+        android:strokeColor="#FF8892A6"
+        android:strokeWidth="1.5"
+        android:pathData="M31,26L31,88 M39,26L39,88 M31,36L39,46 M39,36L31,46 M31,46L39,56 M39,46L31,56 M31,56L39,66 M39,56L31,66 M31,66L39,76 M39,66L31,76" />
+    <!-- Red aviation beacon -->
+    <path
+        android:fillColor="#FFFF3B30"
+        android:pathData="M35,20a2.5,2.5 0 1,0 0.01,0z" />
+    <!-- Raptor blue-white exhaust plume & Mach diamonds -->
+    <path
+        android:fillColor="#CC6EA8FF"
+        android:pathData="M56,66L64,66L60,92z" />
+    <path
+        android:fillColor="#FFF0FAFF"
+        android:pathData="M58,66L62,66L60,84z" />
+    <!-- Stainless steel Super Heavy Booster -->
+    <path
+        android:fillColor="#FFE2E8F0"
+        android:pathData="M55,30h10v36h-10z" />
+    <path
+        android:fillColor="#FF252A34"
+        android:pathData="M55,26h10v4h-10z" />
+    <!-- Grid fins -->
+    <path
+        android:fillColor="#FF3D4454"
+        android:pathData="M51,32h4v3h-4z M65,32h4v3h-4z" />
+    <!-- Yellow catch pins -->
+    <path
+        android:fillColor="#FFF8C038"
+        android:pathData="M53,36h2v2h-2z M65,36h2v2h-2z" />
+    <!-- Front Chopstick Arm locking across booster -->
+    <path
+        android:fillColor="#FF6B7688"
+        android:pathData="M36,37h34v4h-34z" />
+    <path
+        android:fillColor="#FFF8BA2E"
+        android:pathData="M50,36.5h18v1.6h-18z" />
+    <path
+        android:fillColor="#FF26FA7A"
+        android:pathData="M70,39a2.3,2.3 0 1,0 0.01,0z" />
+</vector>

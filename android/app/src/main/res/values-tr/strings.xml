@@ -1,0 +1,30 @@
+<resources>
+  <string name="app_name">Orbital Catch</string>
+  <string name="subtitle">ROKET İNİŞİ</string>
+  <string name="previous_mission">Önceki görev</string>
+  <string name="next_mission">Sonraki görev</string>
+  <string name="mission_number">GÖREV 0%1$d / 04</string>
+  <string name="demo">OTOMATİK İZLE</string>
+  <string name="career">"PİLOT    /    %1$d XP    ›"</string>
+  <string name="continue_special">"UÇUŞA DÖN   ›"</string>
+  <string name="challenges">"★   GÖREVLER   ›"</string>
+  <string name="training">UÇUŞ OKULU</string>
+  <string name="continue_practice">EĞİTİME DÖN</string>
+  <string name="play">OYNA</string>
+  <string name="resume">DEVAM ET</string>
+  <string name="unmute">Sesi aç</string>
+  <string name="mute">Sesi kapat</string>
+  <string name="help">Nasıl oynanır?</string>
+  <string name="back_to_menu">MENÜYE DÖN</string>
+  <string name="steer">YÖN VER</string>
+  <string name="steer_tip">Roketi eğmek için yön tuşlarından birini basılı tut. İşareti yeşil şeritte ortala. Görüşü değiştirmek için KAM tuşuna dokun.</string>
+  <string name="brake">FRENLE</string>
+  <string name="brake_tip">Gazı sürgüyle veya + ve − tuşlarıyla ayarla. İTKİ uyarısında tuşa basılı tut. Bırak işaretini izle. KES motoru durdurur.</string>
+  <string name="land">İNİŞ YAP</string>
+  <string name="tower_tip">Roketin üst tarafındaki pimleri kule kollarının arasına getir. Roketi dik tut ve yavaşça alçal.</string>
+  <string name="pad_tip">AYAK ile ayakları aç. 75 m altında 1 m/s’den hızlı alçalıyorsan otomatik açılır. Piste 7,2 m/s sınırının altında in.</string>
+  <string name="ship_tip">AYAK ile ayakları aç. Yatay hızını gemiye uydur. Güverteye göre iniş hızını 7,2 m/s altında tut.</string>
+  <string name="practice_tip">UÇUŞ OKULU’nda fren, pist ve güverte derslerini dene. SERBEST UÇUŞ’ta rüzgârı ve dalgaları ayarla. GÖREVLER’de arkadaş kodu oluştur.</string>
+  <string name="language">Dil</string>
+  <string name="system_language">Cihaz dilini kullan</string>
+</resources>

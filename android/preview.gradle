@@ -1,0 +1,6 @@
+allprojects {
+    plugins.withId("com.android.application") {
+        android.buildTypes.debug.applicationIdSuffix = ".preview"
+        android.buildTypes.debug.versionNameSuffix = "-preview"
+    }
+}

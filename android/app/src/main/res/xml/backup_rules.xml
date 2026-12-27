@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Preserve pilot progress and local settings. Flight traces and clips stay on this device. -->
+<full-backup-content>
+    <include domain="sharedpref" path="orbital_catch_prefs.xml" />
+</full-backup-content>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.OrbitalCatch" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#021126</item>
+        <item name="android:colorAccent">#58E8E2</item>
+    </style>
+</resources>

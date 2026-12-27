@@ -1,0 +1,30 @@
+<resources>
+  <string name="app_name">Orbital Catch</string>
+  <string name="subtitle">POUSO DE FOGUETE</string>
+  <string name="previous_mission">Missão anterior</string>
+  <string name="next_mission">Próxima missão</string>
+  <string name="mission_number">MISSÃO 0%1$d / 04</string>
+  <string name="demo">VER DEMO</string>
+  <string name="career">"PILOTO    /    %1$d XP    ›"</string>
+  <string name="continue_special">"RETOMAR VOO   ›"</string>
+  <string name="challenges">"★   DESAFIOS   ›"</string>
+  <string name="training">ESCOLA DE VOO</string>
+  <string name="continue_practice">RETOMAR TREINO</string>
+  <string name="play">JOGAR</string>
+  <string name="resume">CONTINUAR</string>
+  <string name="unmute">Ativar som</string>
+  <string name="mute">Desativar som</string>
+  <string name="help">Como jogar</string>
+  <string name="back_to_menu">VOLTAR AO MENU</string>
+  <string name="steer">DIREÇÃO</string>
+  <string name="steer_tip">Segure uma seta para inclinar o foguete. Mantenha o marcador na faixa verde. Toque em CÂM para mudar a visão.</string>
+  <string name="brake">FRENAGEM</string>
+  <string name="brake_tip">Ajuste a potência na barra ou com + e −. Segure IMPULSO quando indicado e solte ao sinal. CORTAR desliga o motor.</string>
+  <string name="land">POUSO</string>
+  <string name="tower_tip">Alinhe os pinos perto do topo do foguete com os braços da torre. Mantenha o foguete na vertical e desça devagar.</string>
+  <string name="pad_tip">Toque em PERNAS. Elas abrem sozinhas abaixo de 75 m se a descida superar 1 m/s. Pouse abaixo de 7,2 m/s.</string>
+  <string name="ship_tip">Toque em PERNAS. Iguale a velocidade lateral do navio. Desça a menos de 7,2 m/s em relação ao convés.</string>
+  <string name="practice_tip">Treine frenagem e pouso na ESCOLA DE VOO. Ajuste vento e ondas no VOO LIVRE. Crie códigos para amigos em DESAFIOS.</string>
+  <string name="language">Idioma</string>
+  <string name="system_language">Usar idioma do aparelho</string>
+</resources>

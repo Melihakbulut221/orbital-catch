@@ -1,0 +1,21 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="155dp" android:height="58dp"
+    android:viewportWidth="318" android:viewportHeight="116">
+    <!-- Custom slanted lettering. Separate counters use even-odd filling. -->
+    <group>
+        <path android:fillColor="#F4FAFF" android:fillType="evenOdd"
+            android:pathData="M19,0 H51 L59,9 L53,39 L43,48 H11 L3,39 L9,9 Z M23,12 L18,36 H39 L44,12 Z
+                M68,0 H107 L114,8 L111,25 L101,32 L109,48 H92 L85,33 H76 L73,48 H58 Z M80,12 L78,22 H96 L98,12 Z
+                M122,0 H161 L168,7 L166,18 L159,24 L164,29 L162,41 L153,48 H112 Z M134,11 L132,19 H151 L153,11 Z M130,29 L128,37 H147 L149,29 Z
+                M177,0 H192 L182,48 H167 Z
+                M198,0 H245 L242,13 H226 L219,48 H204 L211,13 H195 Z
+                M223,48 L251,0 H270 L278,48 H263 L262,40 H244 L239,48 Z M250,29 H261 L259,13 Z
+                M292,0 H307 L300,35 H318 L315,48 H282 Z"/>
+        <path android:fillColor="#58E8E2" android:fillType="evenOdd"
+            android:pathData="M23,56 H59 L68,66 L66,77 H48 L49,71 H28 L22,101 H43 L44,95 H62 L60,106 L48,116 H11 L2,105 L10,66 Z
+                M61,116 L95,56 H119 L128,116 H109 L108,106 H86 L80,116 Z M94,92 H107 L105,72 Z
+                M134,56 H193 L190,72 H170 L161,116 H142 L151,72 H131 Z
+                M207,56 H243 L252,66 L250,77 H232 L233,71 H212 L206,101 H227 L228,95 H246 L244,106 L232,116 H195 L186,105 L194,66 Z
+                M261,56 H279 L274,78 H294 L299,56 H317 L305,116 H287 L291,94 H271 L267,116 H249 Z"/>
+    </group>
+</vector>

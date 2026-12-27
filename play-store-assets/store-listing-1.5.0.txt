@@ -1,0 +1,70 @@
+Orbital Catch   /   Android 1.5.0   /   Google Play mağaza taslağı
+
+tr-TR
+Kısa açıklama
+Roketi kulede yakala veya dalgalarla yükselip alçalan bir gemiye in.
+
+Tam açıklama
+Güverte yükseliyor, roket alçalıyor. Motoru ne zaman ateşleyeceksin? Orbital Catch’te roketi kule kollarının arasına getir, piste indir veya hızını gemiye uydurup güvertenin ortasına in.
+
+Uçuş Okulu’nda yedi uygulamalı ders seni bekliyor. Gaz sürgüsüyle motor gücünü ayarla. Tam güçle frenlemek için İTKİ düğmesini basılı tut. Düğmeyi bıraktığında motor seçtiğin gaz ayarına döner. Önce yavaş çekimde çalış, sonra tam hızda dene. Pist ve güverte provalarına son 150 metreden başla.
+
+Uçuş Serisi’nde otomatik pilot kullanmadan üç hedefi sırayla tamamla. Roketi 16 saniye içinde kulede yakala. Pistin merkezine 5 metreden daha yakın in. Son olarak gemiye inerken güverteye göre dikey hızın 4,5 m/s’yi geçmesin.
+
+Serbest Uçuş’ta dört ana görevden birini seç. Başlangıç irtifasını, yakıtı, rüzgârı, yerçekimini ve motor gücünü ayarla. Gemide dalga yüksekliğini de değiştirebilirsin. Bu uçuşlar XP kazandırmaz ve rekorlarını etkilemez.
+
+Son Ateşleme’de yan rüzgâra karşı piste in. Motoru yalnızca bir kez çalıştırabilirsin. Gazı dikkatle ayarla, çünkü motoru kapatırsan yeniden ateşleyemezsin.
+
+Tekrarda son itki anına dön veya kule kollarının yanından geçtiğin anı incele. Uçuş raporunda iniş hızının, eğimin, merkezden sapmanın ve kalan yakıtın puanına etkisini gör. Henüz bir rekorun yoksa Rekor İzi’ni açıp örnek bir uçuşu takip edebilirsin.
+
+Gece, sis ve fırtınada uç. Ay’a ve Mars’a in. Dört ana görevde 12 madalyanın tamamını topla ve 250 XP’ye ulaş. Başpilot rütbesini ve Corona boyasını kazan.
+
+Günlük uçuşlarda haftalık kule, pist ve gemi üçlüsünü tamamla. Arkadaşına aynı koşullarda uçabileceği bir davet kodu gönder. İstersen puan hedefi belirle ve Sabit 1× seçeneğiyle yavaş çekimi kapat.
+
+Orbital Catch çevrimdışı çalışır. Türkçe, İngilizce ve Brezilya Portekizcesi desteklenir.
+
+en-US
+Short description
+Catch a rocket in the tower arms or land it on a ship riding the waves.
+
+Full description
+The deck is rising. Your booster is falling. When do you fire the engine? In Orbital Catch, guide a rocket into the arms of a launch tower, touch down on a landing pad, or match a moving ship’s speed and land in the middle of the deck.
+
+Learn the controls in seven hands-on Flight School lessons. Set engine power with the throttle slider. Hold BURN to brake at full power, then release it to return to your throttle setting. Practice in slow motion before trying the maneuver in real time. Start your pad and deck approaches just 150 meters up.
+
+Take on the three stages of the Flight Series without autopilot. Catch the booster at the tower within 16 seconds. Land less than 5 meters from the center of the pad. Then touch down on the ship at a vertical speed of 4.5 m/s or less relative to the deck.
+
+In Free Flight, choose one of four campaign missions and adjust your starting altitude, fuel, wind, gravity, and engine power. At sea, you can also change the wave height. Practice as much as you like without earning XP or affecting your records.
+
+In Last Ignition, bring the booster down on the pad in a crosswind. You can start the engine only once. Adjust the throttle carefully. If you cut the engine, you can’t restart it.
+
+Jump to your last burn in the replay or review the moment you passed the tower arms. See how touchdown speed, tilt, accuracy, and fuel reserves contributed to your score. If you haven’t set a record yet, turn on the ghost to follow a demonstration flight.
+
+Fly at night, through fog, and in storms. Land on the Moon and Mars. Collect all 12 medals across four campaign missions and reach 250 XP to earn the rank of Chief Pilot and unlock the Corona paint scheme.
+
+Complete the weekly trio with a tower catch, a pad landing, and a ship landing in daily flights. Send a friend a code to fly under the same conditions. You can set a score target and lock the flight to 1× speed to disable slow motion.
+
+Play offline in English, Turkish, or Brazilian Portuguese.
+
+pt-BR
+Descrição curta
+Capture o foguete com os braços da torre ou pouse em um navio em movimento.
+
+Descrição completa
+O convés está subindo e o foguete está descendo. Qual é a hora certa de ligar o motor? Em Orbital Catch, guie o foguete até os braços da torre, pouse na pista ou acompanhe o movimento do navio para pousar no centro do convés.
+
+Aprenda a pilotar em sete aulas práticas na Escola de Voo. Ajuste a potência do motor com o controle deslizante. Segure o botão IMPULSO para frear com potência máxima. Ao soltar o botão, o motor volta à potência que você escolheu. Treine em câmera lenta e depois tente em tempo real. Nas aulas de aproximação da pista e do convés, o treino começa a 150 metros de altura.
+
+Complete as três etapas da Série de Voos sem usar o piloto automático. Capture o foguete na torre em até 16 segundos. Pouse a menos de 5 metros do centro da pista. Por fim, pouse no navio com velocidade vertical de até 4,5 m/s em relação ao convés.
+
+No Voo Livre, escolha uma das quatro missões da campanha e ajuste a altitude inicial, a quantidade de combustível, o vento, a gravidade e a potência do motor. No mar, você também pode mudar a altura das ondas. Treine à vontade, sem ganhar XP nem alterar seus recordes.
+
+Em Última Ignição, enfrente o vento cruzado para pousar na pista. Você só pode ligar o motor uma vez. Ajuste a potência com cuidado. Se desligar o motor, não poderá ligá-lo de novo.
+
+No replay, volte ao último impulso ou reveja o momento em que passou pelos braços da torre. Confira quantos pontos ganhou pela velocidade de pouso, pela inclinação, pela precisão e pelo combustível restante. Ative o fantasma para acompanhar um voo de demonstração antes de estabelecer seu primeiro recorde.
+
+Voe à noite, na neblina e em meio a tempestades. Pouse na Lua e em Marte. Conquiste as 12 medalhas das quatro missões da campanha e alcance 250 XP para se tornar piloto-chefe e desbloquear a pintura Corona.
+
+Nos voos diários, faça uma captura na torre, um pouso na pista e outro no navio para completar o trio semanal. Envie um código a um amigo para voar nas mesmas condições. Se quiser, defina uma meta de pontos e fixe a velocidade em 1× para desativar a câmera lenta.
+
+Jogue offline em português do Brasil, inglês ou turco.

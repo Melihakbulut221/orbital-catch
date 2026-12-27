@@ -1,0 +1,9 @@
+<en-US>
+Flight School now has seven lessons. Practice braking in real time and landing on a pad or a moving ship. Take on the three-stage Flight Series, set your own conditions in Free Flight, or try Last Ignition, where you can start the engine only once. Replay your last burn and see how each part of your landing contributed to your score. You can now lock daily challenges to 1× speed. Your medals and XP carry over. Version 1.4 scores stay separate.
+</en-US>
+<tr-TR>
+Uçuş Okulu’nda artık yedi ders var. Tam hızda fren yapmayı, piste ve hareketli gemiye inmeyi öğren. Üç aşamalı Uçuş Serisi’ni tamamla. Serbest Uçuş’ta koşulları sen belirle. Son Ateşleme’de motoru yalnızca bir kez çalıştırarak piste in. Tekrarda son itki anını izle, uçuş raporunda hangi beceriden kaç puan aldığını gör. Günlük uçuş davetlerinde hızı 1×’e sabitleyebilirsin. Kazandığın madalyalar ve XP korunur. 1.4 sürümündeki puanların ayrı tutulur.
+</tr-TR>
+<pt-BR>
+A Escola de Voo agora tem sete aulas. Pratique a frenagem em tempo real e pouse na pista ou em um navio em movimento. Complete as três etapas da Série de Voos e escolha as condições do Voo Livre. Em Última Ignição, você só pode ligar o motor uma vez. Reveja o último impulso e confira os pontos de cada categoria. Nos desafios diários, você pode fixar a velocidade em 1×. Você mantém suas medalhas e seu XP. Os recordes da versão 1.4 ficam separados.
+</pt-BR>

@@ -1,0 +1,36 @@
+<resources>
+  <string name="app_name">Orbital Catch</string>
+  <string name="subtitle">BOOSTER LANDER</string>
+  <string name="previous_mission">Previous mission</string>
+  <string name="next_mission">Next mission</string>
+  <string name="mission_number">MISSION 0%1$d / 04</string>
+  <string name="demo">WATCH AUTO</string>
+  <string name="career">"PILOT    /    %1$d XP    ›"</string>
+  <string name="continue_special">"RESUME FLIGHT   ›"</string>
+  <string name="challenges">"★   CHALLENGES   ›"</string>
+  <string name="training">FLIGHT SCHOOL</string>
+  <string name="continue_practice">RESUME PRACTICE</string>
+  <string name="play">PLAY</string>
+  <string name="resume">RESUME</string>
+  <string name="unmute">Turn sound on</string>
+  <string name="mute">Turn sound off</string>
+  <string name="help">How to play</string>
+  <string name="back_to_menu">BACK TO MENU</string>
+  <string name="steer">STEER</string>
+  <string name="steer_tip">Hold an arrow to tilt the booster. Keep the marker inside the green band. Tap CAM to change your view.</string>
+  <string name="brake">SLOW DOWN</string>
+  <string name="brake_tip">Set throttle with the slider or + and −. Hold BURN on cue, then release when prompted. MECO cuts the engines.</string>
+  <string name="land">LAND</string>
+  <string name="tower_tip">Guide the pins near the top of the booster into the tower arms. Aim for a gentle, upright catch.</string>
+  <string name="pad_tip">Tap LEGS. They deploy automatically below 75 m if you descend faster than 1 m/s. Land below 7.2 m/s.</string>
+  <string name="ship_tip">Tap LEGS and match the ship’s sideways speed. Descend at less than 7.2 m/s relative to the deck.</string>
+  <string name="practice_tip">Try braking, pad and deck lessons in FLIGHT SCHOOL. Adjust wind and waves in FREE FLIGHT. Share codes in CHALLENGES.</string>
+  <string name="language">Language</string>
+  <string name="system_language">Use device language</string>
+  <string name="language_tag" translatable="false">"%1$s   %2$s"</string>
+  <string name="language_option" translatable="false">%1$s%2$s</string>
+  <!-- Language-specific titles and units are supplied by the in-game language selector. -->
+  <string name="series_progress" translatable="false">"%1$s   %2$d/%3$d"</string>
+  <string name="forward_label" translatable="false">"%1$s   ›"</string>
+  <string name="setting_value" translatable="false">"%1$s   ·   %2$s"</string>
+</resources>
