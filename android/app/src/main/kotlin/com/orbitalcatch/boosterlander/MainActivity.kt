@@ -102,6 +102,10 @@ class MainActivity : ComponentActivity() {
         menu.open()
         menu.visibility = View.VISIBLE
         menu.requestFocus()
+        if(gameView.openCompanyDashboard) {
+            gameView.openCompanyDashboard=false
+            menu.showCompany()
+        }
     }
 
     override fun onPause() {
