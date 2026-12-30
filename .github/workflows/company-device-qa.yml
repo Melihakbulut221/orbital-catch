@@ -53,10 +53,25 @@ jobs:
             sleep 2
           done
           test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1
+          adb shell settings put global device_provisioned 1
+          adb shell settings put secure user_setup_complete 1
+          adb shell input keyevent KEYCODE_WAKEUP
+          adb shell wm dismiss-keyguard
           adb shell input keyevent 82
           adb install -r android/app/build/outputs/apk/debug/app-debug.apk
       - name: Run company entry-point smoke tests
         run: python3 tests/android_company_smoke.py
+      - name: Collect app UI failure details
+        if: failure()
+        run: |
+          mkdir -p build/company-device-qa
+          adb shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' | tee build/company-device-qa/foreground.txt || true
+          adb logcat -d -s AndroidRuntime > build/company-device-qa/runtime-failure.log || true
+          cat build/company-device-qa/runtime-failure.log || true
+          adb exec-out screencap -p > build/company-device-qa/failure.png || true
+          adb shell uiautomator dump /sdcard/failure.xml || true
+          adb shell cat /sdcard/failure.xml > build/company-device-qa/failure.xml || true
+          python3 -c 'import xml.etree.ElementTree as E; r=E.parse("build/company-device-qa/failure.xml"); print([(n.get("package"),n.get("text"),n.get("content-desc")) for n in r.iter("node") if n.get("text") or n.get("content-desc")])' || true
       - name: Print emulator diagnostics
         if: always()
         run: tail -100 build/company-device-qa/emulator.log || true
