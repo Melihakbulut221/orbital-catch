@@ -16,12 +16,35 @@ def init():
     adb("shell","wm","size","720x1280")
     adb("shell","wm","density","240")
     adb("shell","pm","clear",PACKAGE)
+    # Seed the previous release's pilot records into the disposable debug app.
+    # No company save exists yet; verify migration leaves these values untouched.
+    old='<?xml version="1.0" encoding="utf-8" standalone="yes" ?><map><int name="career_xp" value="75" /><int name="best_score_2" value="800" /><int name="paint" value="1" /><boolean name="daily_20000" value="true" /></map>'
+    subprocess.run(["adb","shell","run-as "+PACKAGE+" sh -c 'mkdir -p shared_prefs; cat > "+PREF+"'"],input=old,text=True,check=True,capture_output=True)
     adb("logcat","-c")
     adb("shell","am","start","-W","-n",ACTIVITY)
 
 def snapshot():
     adb("shell","uiautomator","dump","/sdcard/company-qa.xml")
     return ET.fromstring(adb("shell","cat","/sdcard/company-qa.xml"))
+
+def assert_right_column():
+    r=snapshot()
+    company=next(n for n in r.iter("node") if n.get("text","").strip().upper()=="COMPANY CAREER")
+    cb=list(map(int,re.findall(r"\d+",company.attrib["bounds"])))
+    group=[]
+    for n in r.iter("node"):
+        if not n.get("text","").strip(): continue
+        b=list(map(int,re.findall(r"\d+",n.get("bounds",""))))
+        if len(b)==4 and abs(b[0]-cb[0])<3 and abs(b[2]-cb[2])<3: group.append(b)
+    group.sort(key=lambda b:b[1])
+    assert len(group)==5,group
+    assert all(a[3]<=b[1] for a,b in zip(group,group[1:])),group
+
+def assert_old_pilot_records():
+    root=ET.fromstring(adb("shell","run-as",PACKAGE,"cat",PREF))
+    for key,expected in (("career_xp","75"),("best_score_2","800"),("paint","1"),("daily_20000","true")):
+        entry=root.find(f"./*[@name='{key}']")
+        assert entry is not None and entry.get("value")==expected,(key,entry)
 
 def screen(name):
     (OUT/(name+".png")).write_bytes(subprocess.check_output(["adb","exec-out","screencap","-p"]))
@@ -75,6 +98,8 @@ def launch():
 
 init()
 node("COMPANY CAREER")
+assert_right_column()
+assert_old_pilot_records()
 screen("main-menu-16x9")
 # Verify UI entry point is a launchable separate company, then normal
 # background/minimize retains its outstanding contract without changing finances.
@@ -121,13 +146,15 @@ assert state()[0]==cold
 adb("shell","wm","size","540x960")
 time.sleep(2)
 node("COMPANY CAREER")
+assert_right_column()
 screen("main-menu-compact")
 company()
 screen("company-dashboard-compact")
 adb("shell","input","keyevent","KEYCODE_BACK")
 node("COMPANY CAREER")
+assert_old_pilot_records()
 # Real app process must not have fatal activity exceptions.
 logs=adb("logcat","-d","-s","AndroidRuntime")
 (OUT/"android-runtime.log").write_text(logs)
 assert not ("FATAL EXCEPTION" in logs and PACKAGE in logs),logs
-print("DEVICE QA: company entry, dashboard, launch, HOME/resume pause, Back abandonment, insured in-game crash, process death recovery, duplicate recovery, compact screen; 9 user-path cases passed")
+print("DEVICE QA: company entry, dashboard, launch, HOME/resume pause, Back abandonment, insured in-game crash, process death recovery, duplicate recovery, compact screen; 12 user-path and migration/layout cases passed")

@@ -150,6 +150,23 @@ private fun companyPersistenceChecks() {
     store2.failSnapshot=false
     store2.failJournal=false
     check(cold.flush() && cold.state.last==1)
+    val corruptStore=TestCompanyStore("broken","1,1,1000")
+    val corrupt=CompanyLedger(corruptStore)
+    check(corrupt.needsReset && corrupt.begin()==0L && corruptStore.snapshot=="broken")
+    corruptStore.failJournal=true
+    check(!corrupt.resetCorruptSave() && corrupt.needsReset)
+    corruptStore.failJournal=false
+    check(corrupt.resetCorruptSave() && corruptStore.journal==null && !corrupt.needsReset)
+    val newId=corrupt.begin()
+    check(newId==1L)
+    check(CompanyLedger(corruptStore).state.last==4) // stale prior success cannot settle the reused ID
+    val stale=TestCompanyStore(null,"1,1,1000")
+    stale.failJournal=true
+    check(CompanyLedger(stale).begin()==0L)
+    stale.failJournal=false
+    val clean=CompanyLedger(stale)
+    check(clean.begin()==1L && stale.journal==null)
+    check(CompanyLedger(stale).state.last==4)
     println("Company persistence: 6 distinct contracts, 10 stale callbacks, 20 pause flushes; begin/write failures, contradictory callback, journal recovery, stale journal, process loss, ambiguous writes and both-channel failure passed")
 }
 

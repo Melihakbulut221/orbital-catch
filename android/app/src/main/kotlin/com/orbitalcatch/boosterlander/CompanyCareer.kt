@@ -51,6 +51,19 @@ internal class CompanyCareer(private val prefs: SharedPreferences) {
             t("market cap","piyasa değeri","valor de mercado") + " " + signed(s.lastCap) + "k"
     }
     fun show(context: Context, launch: (Int,Long)->Unit) {
+        if(ledger.needsReset) {
+            AlertDialog.Builder(context)
+                .setTitle(t("Company save unreadable","Şirket kaydı okunamıyor","Registro da empresa ilegível"))
+                .setMessage(t("Your pilot career and arcade records are unaffected. Start a new company only if you want to replace its unreadable ledger.",
+                    "Pilot kariyerin ve arcade rekorların etkilenmez. Okunamayan şirket kaydını yalnız istersen yeni bir şirketle değiştir.",
+                    "Sua carreira de piloto e recordes arcade não foram afetados. Inicie uma nova empresa só se quiser substituir o registro ilegível."))
+                .setPositiveButton(t("Start fresh","Sıfırdan başla","Começar de novo")) { _,_->
+                    if(ledger.resetCorruptSave()) show(context,launch)
+                    else Toast.makeText(context,t("Save failed","Kayıt başarısız","Falha ao salvar"),Toast.LENGTH_LONG).show()
+                }
+                .setNegativeButton(t("Back","Geri","Voltar"),null).show()
+            return
+        }
         // Never substitute an interruption for an already observed terminal result.
         flush()
         val s=state

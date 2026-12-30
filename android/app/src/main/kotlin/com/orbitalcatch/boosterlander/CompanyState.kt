@@ -118,7 +118,11 @@ internal interface CompanyStore {
 }
 
 internal class CompanyLedger(private val store: CompanyStore) {
-    var state = CompanyState.decode(runCatching { store.read() }.getOrNull()) ?: CompanyState()
+    private val loaded=runCatching { store.read() }
+    private val decoded=CompanyState.decode(loaded.getOrNull())
+    var needsReset=loaded.isFailure || (loaded.getOrNull()!=null && decoded==null)
+        private set
+    var state = decoded ?: CompanyState()
         private set
     private data class Resolution(val id: Long, val outcome: Int, val score: Int) {
         fun encode() = "$id,$outcome,$score"
@@ -153,14 +157,25 @@ internal class CompanyLedger(private val store: CompanyStore) {
         val r=resolution ?: return true
         // A tiny write-ahead journal makes a failed snapshot recoverable after restart.
         // If both writes fail, retain the result in RAM and block company launches.
-        runCatching { store.writeJournal(r.encode()) }
+        try { store.writeJournal(r.encode()) } catch (_: Exception) { /* snapshot may still succeed */ }
         if(!save(state.settle(r.id,r.outcome,r.score))) return false
         resolution=null
-        runCatching { store.writeJournal(null) }
+        try { store.writeJournal(null) } catch (_: Exception) { /* stale token is ignored on recovery */ }
+        return true
+    }
+    private fun clearStaleJournal(): Boolean {
+        val read=runCatching { store.readJournal() }
+        if(read.isSuccess && read.getOrNull()==null) return true
+        return runCatching { store.writeJournal(null) }.getOrDefault(false)
+    }
+    fun resetCorruptSave(): Boolean {
+        if(!needsReset || !clearStaleJournal()) return false
+        if(!runCatching { store.write(CompanyState().encode()) }.getOrDefault(false)) return false
+        needsReset=false
         return true
     }
     fun begin(cover: Boolean=false): Long {
-        if(!flush() || !save(state.start(cover))) return 0L
+        if(needsReset || !flush() || state.pending!=0L || !clearStaleJournal() || !save(state.start(cover))) return 0L
         return state.pending
     }
     fun settle(id: Long,outcome: Int,score: Int): Boolean {
@@ -171,6 +186,6 @@ internal class CompanyLedger(private val store: CompanyStore) {
         return flush()
     }
     fun retry(): Boolean = flush()
-    fun recapitalize(): Boolean = flush() && save(state.recapitalize())
-    fun investFleet(): Boolean = flush() && save(state.investFleet())
+    fun recapitalize(): Boolean = !needsReset && flush() && save(state.recapitalize())
+    fun investFleet(): Boolean = !needsReset && flush() && save(state.investFleet())
 }
