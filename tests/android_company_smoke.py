@@ -1,30 +1,50 @@
 #!/usr/bin/env python3
 """Smoke test the actual debug app with a disposable Android emulator."""
-import pathlib, re, subprocess, time, xml.etree.ElementTree as ET
+import argparse, pathlib, re, subprocess, time, xml.etree.ElementTree as ET
+
+parser=argparse.ArgumentParser()
+parser.add_argument("--case",choices=("lifecycle","outcomes","persistence","all"),default="all")
+args=parser.parse_args()
 PACKAGE="com.orbitalcatch.boosterlander"
 ACTIVITY=PACKAGE+"/.MainActivity"
 OUT=pathlib.Path("build/company-device-qa")
 OUT.mkdir(parents=True,exist_ok=True)
 PREF="shared_prefs/orbital_catch_prefs.xml"
 
-def adb(*args,check=True):
-    return subprocess.run(["adb",*args],check=check,text=True,capture_output=True).stdout
+class DeviceUnavailable(RuntimeError):
+    pass
+
+def adb(*args,check=True,timeout=20):
+    try:
+        result=subprocess.run(["adb","-s","emulator-5554",*args],check=False,text=True,capture_output=True,timeout=timeout)
+    except subprocess.TimeoutExpired as exc:
+        raise DeviceUnavailable("ADB command timed out: "+str(args)) from exc
+    if result.returncode and any(x in result.stderr.lower() for x in ("device offline","no devices","not found","device unauthorized")):
+        raise DeviceUnavailable("ADB lost emulator: "+result.stderr.strip())
+    if check: result.check_returncode()
+    return result.stdout
+
+def health():
+    state=adb("get-state",timeout=8).strip()
+    if state!="device": raise DeviceUnavailable("Unexpected emulator state: "+state)
+    return state
 
 def init():
     adb("shell","settings","put","system","accelerometer_rotation","0")
     adb("shell","settings","put","system","user_rotation","1")
-    adb("shell","wm","size","720x1280")
-    adb("shell","wm","density","240")
+    adb("shell","wm","size","480x854")
+    adb("shell","wm","density","160")
     adb("shell","pm","clear",PACKAGE)
     # Seed the previous release's pilot records into the disposable debug app.
     # No company save exists yet; verify migration leaves these values untouched.
     old='<?xml version="1.0" encoding="utf-8" standalone="yes" ?><map><int name="career_xp" value="75" /><int name="best_score_2" value="800" /><int name="paint" value="1" /><boolean name="daily_20000" value="true" /></map>'
-    subprocess.run(["adb","shell","run-as "+PACKAGE+" sh -c 'mkdir -p shared_prefs; cat > "+PREF+"'"],input=old,text=True,check=True,capture_output=True)
+    subprocess.run(["adb","-s","emulator-5554","shell","run-as "+PACKAGE+" sh -c 'mkdir -p shared_prefs; cat > "+PREF+"'"],input=old,text=True,check=True,capture_output=True,timeout=20)
     adb("logcat","-c")
-    adb("shell","am","start","-W","-n",ACTIVITY)
+    print(adb("shell","am","start","-W","-n",ACTIVITY),flush=True)
+    health()
 
 def snapshot():
-    adb("shell","uiautomator","dump","/sdcard/company-qa.xml")
+    adb("shell","uiautomator","dump","/sdcard/company-qa.xml",timeout=20)
     return ET.fromstring(adb("shell","cat","/sdcard/company-qa.xml"))
 
 def assert_right_column():
@@ -47,7 +67,7 @@ def assert_old_pilot_records():
         assert entry is not None and entry.get("value")==expected,(key,entry)
 
 def screen(name):
-    (OUT/(name+".png")).write_bytes(subprocess.check_output(["adb","exec-out","screencap","-p"]))
+    (OUT/(name+".png")).write_bytes(subprocess.check_output(["adb","-s","emulator-5554","exec-out","screencap","-p"],timeout=12))
 
 def node(name,timeout=20):
     end=time.monotonic()+timeout
@@ -73,7 +93,8 @@ def tap(name):
     adb("shell","input","tap",str((x1+x2)//2),str((y1+y2)//2))
 
 def state():
-    raw=adb("shell","run-as",PACKAGE,"cat",PREF,check=False)
+    health()
+    raw=adb("shell","run-as",PACKAGE,"cat",PREF,check=False,timeout=10)
     if not raw.strip(): return None
     try:
         root=ET.fromstring(raw)
@@ -104,80 +125,118 @@ def launch():
     tap("Fly contract")
     return await_state(lambda x:x[6]>0,15)
 
-init()
-node("COMPANY CAREER")
-assert_right_column()
-assert_old_pilot_records()
-screen("main-menu-16x9")
-print("PASS company menu, 16x9 layout and legacy pilot seed",flush=True)
-# Verify UI entry point is a launchable separate company, then normal
-# background/minimize retains its outstanding contract without changing finances.
-company()
-first=launch()
-assert first[0]==370 and first[1]==1200 and first[6]==1,first
-adb("shell","input","keyevent","KEYCODE_HOME")
-time.sleep(3)
-adb("shell","am","start","-W","-n",ACTIVITY)
-time.sleep(20)
-assert state()[0]==first,state()
-screen("background-resume-paused")
-print("PASS HOME/resume retained active contract for 20s",flush=True)
-# Resume actual paused game via its documented Enter key action. Untouched
-# game flight must now fail, proving it did not remain frozen.
-adb("shell","input","keyevent","KEYCODE_ENTER")
-crash=await_state(lambda x:x[6]==0 and x[7] in (1,2),120)
-assert crash[7]==2 and crash[0]==370 and crash[1]==960 and crash[11]==38,crash
-screen("resumed-contract-crash")
-menu()
-assert state()[0]==crash
-print("PASS explicit resume and real in-game uninsured crash",flush=True)
-# Verify insured flight loss applies directly from a real game crash.
-company()
-tap("Insured flight")
-insured=await_state(lambda x:x[6]>0,15)
-assert insured[0]==crash[0]-45 and insured[10]==1,insured
-insuredCrash=await_state(lambda x:x[6]==0 and x[7] in (1,2),120)
-assert insuredCrash[7]==2 and insuredCrash[1]==insured[1]*88//100 and insuredCrash[4]==2,insuredCrash
-screen("company-insured-crash-report")
-menu()
-assert state()[0]==insuredCrash
-print("PASS insured actual in-game crash",flush=True)
-# Explicit Back abandons exactly once.
-company()
-started=launch()
-menu()
-after=await_state(lambda x:x[6]==0 and x[7]==4,15)
-assert after[0]==started[0] and after[1]==max(100,started[1]*9//10),after
-time.sleep(2)
-assert state()[0]==after
-print("PASS explicit Back and duplicate abandonment",flush=True)
-# Closing the process mid-flight is a real interrupted contract; on restart the
-# persisted pending token is consumed once without a fictitious success.
-company()
-third=launch()
-adb("shell","am","force-stop",PACKAGE)
-adb("shell","am","start","-W","-n",ACTIVITY)
-node("COMPANY CAREER")
-cold=await_state(lambda x:x[6]==0 and x[7]==4,20)
-assert cold[0]==third[0] and cold[1]==max(100,third[1]*9//10),cold
-adb("shell","am","force-stop",PACKAGE)
-adb("shell","am","start","-W","-n",ACTIVITY)
-node("COMPANY CAREER")
-assert state()[0]==cold
-print("PASS cold restart and duplicate recovery",flush=True)
-# A smaller landscape layout must retain the company button and dashboard.
-adb("shell","wm","size","540x960")
-time.sleep(2)
-node("COMPANY CAREER")
-assert_right_column()
-screen("main-menu-compact")
-company()
-screen("company-dashboard-compact")
-adb("shell","input","keyevent","KEYCODE_BACK")
-node("COMPANY CAREER")
-assert_old_pilot_records()
-# Real app process must not have fatal activity exceptions.
-logs=adb("logcat","-d","-s","AndroidRuntime")
-(OUT/"android-runtime.log").write_text(logs)
-assert not ("FATAL EXCEPTION" in logs and PACKAGE in logs),logs
-print("DEVICE QA: company entry, dashboard, launch, HOME pause, explicit resume, uninsured and insured in-game crashes, Back abandonment, process death recovery, duplicate recovery, compact screen; 12 user-path and migration/layout cases passed")
+def menu_checks():
+    init()
+    node("COMPANY CAREER",timeout=40)
+    assert_right_column()
+    assert_old_pilot_records()
+    screen("main-menu-16x9")
+    print("PASS company menu, 16x9 layout and legacy pilot seed",flush=True)
+
+def lifecycle():
+    company()
+    first=launch()
+    assert first[0]==370 and first[1]==1200 and first[6]==1,first
+    adb("shell","input","keyevent","KEYCODE_HOME")
+    time.sleep(2)
+    adb("shell","am","start","-W","-n",ACTIVITY)
+    time.sleep(20)
+    assert state()[0]==first,state()
+    screen("background-resume-paused")
+    print("PASS HOME/resume retained active contract for 20s",flush=True)
+    adb("shell","input","keyevent","KEYCODE_ENTER")
+    crash=await_state(lambda x:x[6]==0 and x[7] in (1,2),90)
+    assert crash[7]==2 and crash[0]==370 and crash[1]==960 and crash[11]==38,crash
+    screen("resumed-contract-crash")
+    menu()
+    assert state()[0]==crash
+    assert_old_pilot_records()
+    print("PASS explicit resume and real in-game uninsured crash",flush=True)
+
+def outcomes():
+    company()
+    first=launch()
+    assert first[0]==370 and first[1]==1200 and first[6]==1,first
+    crash=await_state(lambda x:x[6]==0 and x[7] in (1,2),90)
+    assert crash[7]==2 and crash[0]==370 and crash[1]==960 and crash[11]==38,crash
+    screen("contract-crash")
+    menu()
+    assert state()[0]==crash
+    print("PASS direct actual in-game uninsured crash",flush=True)
+    company()
+    tap("Insured flight")
+    insured=await_state(lambda x:x[6]>0,15)
+    assert insured[0]==crash[0]-45 and insured[10]==1,insured
+    insuredCrash=await_state(lambda x:x[6]==0 and x[7] in (1,2),90)
+    assert insuredCrash[7]==2 and insuredCrash[1]==insured[1]*88//100 and insuredCrash[4]==2,insuredCrash
+    screen("company-insured-crash-report")
+    menu()
+    assert state()[0]==insuredCrash
+    assert_old_pilot_records()
+    print("PASS insured actual in-game crash",flush=True)
+
+def persistence():
+    company()
+    started=launch()
+    menu()
+    after=await_state(lambda x:x[6]==0 and x[7]==4,15)
+    assert after[0]==started[0] and after[1]==max(100,started[1]*9//10),after
+    time.sleep(2)
+    assert state()[0]==after
+    print("PASS explicit Back and duplicate abandonment",flush=True)
+    company()
+    third=launch()
+    adb("shell","am","force-stop",PACKAGE)
+    adb("shell","am","start","-W","-n",ACTIVITY)
+    node("COMPANY CAREER")
+    cold=await_state(lambda x:x[6]==0 and x[7]==4,20)
+    assert cold[0]==third[0] and cold[1]==max(100,third[1]*9//10),cold
+    adb("shell","am","force-stop",PACKAGE)
+    adb("shell","am","start","-W","-n",ACTIVITY)
+    node("COMPANY CAREER")
+    assert state()[0]==cold
+    print("PASS cold restart and duplicate recovery",flush=True)
+    adb("shell","wm","size","360x640")
+    time.sleep(2)
+    node("COMPANY CAREER")
+    assert_right_column()
+    screen("main-menu-compact")
+    company()
+    screen("company-dashboard-compact")
+    adb("shell","input","keyevent","KEYCODE_BACK")
+    node("COMPANY CAREER")
+    assert_old_pilot_records()
+    print("PASS compact layout and legacy pilot preservation",flush=True)
+
+def collect_failure():
+    try:
+        devices=subprocess.run(["adb","devices","-l"],capture_output=True,text=True,timeout=8)
+        (OUT/"adb-devices.txt").write_text(devices.stdout+devices.stderr)
+        print(devices.stdout,flush=True)
+        health()
+    except Exception as exc:
+        print("Device diagnostics unavailable:",exc,flush=True)
+        return
+    for name,cmd in [
+        ("foreground.txt",("shell","dumpsys","activity","activities")),
+        ("runtime-failure.log",("logcat","-d","-s","AndroidRuntime")),
+        ("failure.xml",("shell","cat","/sdcard/company-qa.xml")),
+    ]:
+        try: (OUT/name).write_text(adb(*cmd,check=False,timeout=12))
+        except Exception as exc: print("Diagnostic",name,exc,flush=True)
+    try: screen("failure")
+    except Exception as exc: print("Screenshot unavailable",exc,flush=True)
+
+try:
+    cases=("lifecycle","outcomes","persistence") if args.case=="all" else (args.case,)
+    for case in cases:
+        print("DEVICE CASE:",case,flush=True)
+        menu_checks()
+        globals()[case]()
+        logs=adb("logcat","-d","-s","AndroidRuntime",timeout=12)
+        (OUT/"android-runtime.log").write_text(logs)
+        assert not ("FATAL EXCEPTION" in logs and PACKAGE in logs),logs
+        print("DEVICE CASE PASS:",case,flush=True)
+except Exception:
+    collect_failure()
+    raise

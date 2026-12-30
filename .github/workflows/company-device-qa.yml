@@ -10,9 +10,9 @@ on:
 permissions:
   contents: read
 jobs:
-  device:
+  build-debug:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -21,65 +21,97 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - name: Check hardware virtualization
+      - name: Build debug APK once
         run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-37.0' 'build-tools;36.0.0' 'ndk;27.3.13750724' 'cmake;3.22.1'
+          (cd android && ./gradlew --no-daemon :app:assembleDebug)
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: company-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7
+  device:
+    needs: build-debug
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        case: [lifecycle, outcomes, persistence]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: company-debug-apk
+          path: build/device-apk
+      - name: Run isolated company device case
+        env:
+          CASE: ${{ matrix.case }}
+        run: |
+          set -e
           test -e /dev/kvm
           sudo chmod a+rw /dev/kvm
-      - name: Build and install on disposable emulator
-        run: |
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-37.0' 'build-tools;36.0.0' 'ndk;27.3.13750724' 'cmake;3.22.1' 'platform-tools' 'emulator' 'system-images;android-35;google_apis;x86_64'
+          mkdir -p build/company-device-qa
+          free -m
+          sdk="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          "$sdk" --list > build/company-device-qa/sdk-list.txt
+          image='system-images;android-35;default;x86_64'
+          if ! grep -Fq "$image" build/company-device-qa/sdk-list.txt; then
+            image='system-images;android-34;default;x86_64'
+          fi
+          grep -Fq "$image" build/company-device-qa/sdk-list.txt
+          echo "Testing image: $image"
+          "$sdk" 'platform-tools' 'emulator' "$image"
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
-          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
-          adb start-server
           export ANDROID_USER_HOME="$RUNNER_TEMP/company-android-home"
           export ANDROID_AVD_HOME="$RUNNER_TEMP/company-avds"
           export ANDROID_EMULATOR_HOME="$ANDROID_USER_HOME"
-          mkdir -p "$ANDROID_USER_HOME" "$ANDROID_AVD_HOME" build/company-device-qa
-          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --force --name companyqa --path "$ANDROID_AVD_HOME/companyqa.avd" --package 'system-images;android-35;google_apis;x86_64'
+          mkdir -p "$ANDROID_USER_HOME" "$ANDROID_AVD_HOME"
+          adb start-server
+          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --force --name companyqa --path "$ANDROID_AVD_HOME/companyqa.avd" --package "$image"
           test -f "$ANDROID_AVD_HOME/companyqa.avd/config.ini"
           if [ ! -f "$ANDROID_AVD_HOME/companyqa.ini" ]; then
-            printf 'avd.ini.encoding=UTF-8\npath=%s\ntarget=android-35\n' "$ANDROID_AVD_HOME/companyqa.avd" > "$ANDROID_AVD_HOME/companyqa.ini"
+            printf 'avd.ini.encoding=UTF-8\npath=%s\ntarget=%s\n' "$ANDROID_AVD_HOME/companyqa.avd" "$(echo "$image" | cut -d';' -f2)" > "$ANDROID_AVD_HOME/companyqa.ini"
           fi
           "$ANDROID_HOME/emulator/emulator" -list-avds | tee build/company-device-qa/avds.txt
           grep -Fx companyqa build/company-device-qa/avds.txt
-          "$ANDROID_HOME/emulator/emulator" -avd companyqa -no-window -noaudio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -accel on -memory 2048 -cores 2 > build/company-device-qa/emulator.log 2>&1 &
+          "$ANDROID_HOME/emulator/emulator" -avd companyqa -port 5554 -no-window -noaudio -no-boot-anim -no-snapshot -gpu software -feature -Vulkan -accel on -memory 2048 -cores 2 > build/company-device-qa/emulator.log 2>&1 &
           emulator_pid=$!
+          trap 'rc=$?; timeout 8 adb devices -l > build/company-device-qa/adb-final.txt || true; ps -p "$emulator_pid" -o pid,stat,rss,etime,comm > build/company-device-qa/emulator-process-final.txt || true; free -m > build/company-device-qa/memory-final.txt; timeout 10 sudo dmesg -T | tail -120 > build/company-device-qa/kernel-final.txt || true; if ! kill -0 "$emulator_pid" 2>/dev/null; then wait "$emulator_pid" || echo "Emulator exit: $?" | tee build/company-device-qa/emulator-exit.txt; fi; kill "$emulator_pid" 2>/dev/null || true; exit "$rc"' EXIT
           sleep 5
           kill -0 "$emulator_pid"
-          (cd android && ./gradlew --no-daemon :app:assembleDebug)
-          timeout 180 adb wait-for-device
+          timeout 180 adb -s emulator-5554 wait-for-device
           for i in $(seq 1 90); do
-            [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break
+            [ "$(timeout 8 adb -s emulator-5554 shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break
+            kill -0 "$emulator_pid"
             sleep 2
           done
-          test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1
-          adb shell settings put global device_provisioned 1
-          adb shell settings put secure user_setup_complete 1
-          adb shell input keyevent KEYCODE_WAKEUP
-          adb shell wm dismiss-keyguard
-          adb shell input keyevent 82
-          adb install -r android/app/build/outputs/apk/debug/app-debug.apk
-      - name: Run company entry-point smoke tests
-        run: python3 tests/android_company_smoke.py
-      - name: Collect app UI failure details
-        if: failure()
-        run: |
-          mkdir -p build/company-device-qa
-          adb shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' | tee build/company-device-qa/foreground.txt || true
-          adb logcat -d -s AndroidRuntime > build/company-device-qa/runtime-failure.log || true
-          cat build/company-device-qa/runtime-failure.log || true
-          adb exec-out screencap -p > build/company-device-qa/failure.png || true
-          adb shell uiautomator dump /sdcard/failure.xml || true
-          adb shell cat /sdcard/failure.xml > build/company-device-qa/failure.xml || true
-          python3 -c 'import xml.etree.ElementTree as E; r=E.parse("build/company-device-qa/failure.xml"); print([(n.get("package"),n.get("text"),n.get("content-desc")) for n in r.iter("node") if n.get("text") or n.get("content-desc")])' || true
-      - name: Print emulator diagnostics
+          test "$(timeout 8 adb -s emulator-5554 shell getprop sys.boot_completed | tr -d '\r')" = 1
+          timeout 10 adb -s emulator-5554 shell settings put global device_provisioned 1
+          timeout 10 adb -s emulator-5554 shell settings put secure user_setup_complete 1
+          timeout 10 adb -s emulator-5554 shell input keyevent KEYCODE_WAKEUP
+          timeout 10 adb -s emulator-5554 shell wm dismiss-keyguard
+          timeout 10 adb -s emulator-5554 shell input keyevent 82
+          timeout 60 adb -s emulator-5554 install -r build/device-apk/app-debug.apk
+          timeout 420 python3 -u tests/android_company_smoke.py --case "$CASE"
+      - name: Print bounded host diagnostics
         if: always()
-        run: tail -100 build/company-device-qa/emulator.log || true
+        run: |
+          cat build/company-device-qa/adb-final.txt build/company-device-qa/emulator-process-final.txt build/company-device-qa/emulator-exit.txt build/company-device-qa/memory-final.txt 2>/dev/null || true
+          grep -Ei 'killed|oom|out of memory|crash|segfault' build/company-device-qa/kernel-final.txt 2>/dev/null | tail -20 || true
+          tail -50 build/company-device-qa/emulator.log || true
       - name: Preserve diagnostics
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: company-device-qa
+          name: company-device-qa-${{ matrix.case }}
           path: build/company-device-qa
           if-no-files-found: warn
           retention-days: 7
