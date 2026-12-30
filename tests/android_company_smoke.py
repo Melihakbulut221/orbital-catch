@@ -1,0 +1,133 @@
+#!/usr/bin/env python3
+"""Smoke test the actual debug app with a disposable Android emulator."""
+import pathlib, re, subprocess, time, xml.etree.ElementTree as ET
+PACKAGE="com.orbitalcatch.boosterlander"
+ACTIVITY=PACKAGE+"/.MainActivity"
+OUT=pathlib.Path("build/company-device-qa")
+OUT.mkdir(parents=True,exist_ok=True)
+PREF="shared_prefs/orbital_catch_prefs.xml"
+
+def adb(*args,check=True):
+    return subprocess.run(["adb",*args],check=check,text=True,capture_output=True).stdout
+
+def init():
+    adb("shell","settings","put","system","accelerometer_rotation","0")
+    adb("shell","settings","put","system","user_rotation","1")
+    adb("shell","wm","size","720x1280")
+    adb("shell","wm","density","240")
+    adb("shell","pm","clear",PACKAGE)
+    adb("logcat","-c")
+    adb("shell","am","start","-W","-n",ACTIVITY)
+
+def snapshot():
+    adb("shell","uiautomator","dump","/sdcard/company-qa.xml")
+    return ET.fromstring(adb("shell","cat","/sdcard/company-qa.xml"))
+
+def screen(name):
+    (OUT/(name+".png")).write_bytes(subprocess.check_output(["adb","exec-out","screencap","-p"]))
+
+def node(name,timeout=20):
+    end=time.monotonic()+timeout
+    while time.monotonic()<end:
+        try:
+            n=next((n for n in snapshot().iter("node") if n.get("text","").strip().upper()==name.upper() or n.get("content-desc","").strip().upper()==name.upper()),None)
+            if n is not None: return n
+        except (ET.ParseError,subprocess.CalledProcessError): pass
+        time.sleep(1)
+    raise AssertionError("UI control not found: "+name)
+
+def tap(name):
+    n=node(name)
+    x1,y1,x2,y2=map(int,re.findall(r"\d+",n.attrib["bounds"]))
+    adb("shell","input","tap",str((x1+x2)//2),str((y1+y2)//2))
+
+def state():
+    raw=adb("shell","run-as",PACKAGE,"cat",PREF,check=False)
+    if not raw.strip(): return None
+    try:
+        root=ET.fromstring(raw)
+        text=root.find("./string[@name='company_career_v1']")
+        if text is None: return None
+        v,c=text.text.split(";")
+        return list(map(int,v.split(","))),list(map(int,c.split(",")))
+    except (ET.ParseError, ValueError): return None
+
+def await_state(predicate,timeout=90):
+    end=time.monotonic()+timeout
+    while time.monotonic()<end:
+        s=state()
+        if s is not None and predicate(s[0]): return s[0]
+        time.sleep(0.7)
+    raise AssertionError("Company state timeout: "+str(state()))
+
+def company():
+    tap("COMPANY CAREER")
+    node("Fly contract")
+    screen("company-dashboard")
+
+def menu():
+    adb("shell","input","keyevent","KEYCODE_BACK")
+    node("COMPANY CAREER")
+
+def launch():
+    tap("Fly contract")
+    return await_state(lambda x:x[6]>0,15)
+
+init()
+node("COMPANY CAREER")
+screen("main-menu-16x9")
+# Verify UI entry point is a launchable separate company, then normal
+# background/minimize retains its outstanding contract without changing finances.
+company()
+first=launch()
+assert first[0]==370 and first[1]==1200 and first[6]==1,first
+adb("shell","input","keyevent","KEYCODE_HOME")
+time.sleep(3)
+adb("shell","am","start","-W","-n",ACTIVITY)
+time.sleep(3)
+assert state()[0]==first,state()
+screen("background-resume-paused")
+# Explicit Back is an abandonment; it settles exactly once.
+menu()
+after=await_state(lambda x:x[6]==0 and x[7]==4,15)
+assert after[0]==370 and after[1]==1080 and after[11]==47,after
+# Abandon result should not apply again while the player visits another screen.
+time.sleep(2)
+assert state()[0]==after
+company()
+tap("Insured flight")
+insured=await_state(lambda x:x[6]>0,15)
+assert insured[0]==after[0]-45 and insured[10]==1,insured
+# Untouched arcade flight must fail its company contract on the actual game loop.
+crash=await_state(lambda x:x[6]==0 and x[7] in (1,2),120)
+assert crash[7]==2 and crash[1]==insured[1]*88//100 and crash[4]==1,crash
+screen("company-crash-report")
+menu()
+assert state()[0]==crash
+# Closing the process mid-flight is a real interrupted contract; on restart the
+# persisted pending token is consumed once without a fictitious success.
+company()
+third=launch()
+adb("shell","am","force-stop",PACKAGE)
+adb("shell","am","start","-W","-n",ACTIVITY)
+node("COMPANY CAREER")
+cold=await_state(lambda x:x[6]==0 and x[7]==4,20)
+assert cold[0]==third[0] and cold[1]==max(100,third[1]*9//10),cold
+adb("shell","am","force-stop",PACKAGE)
+adb("shell","am","start","-W","-n",ACTIVITY)
+node("COMPANY CAREER")
+assert state()[0]==cold
+# A smaller landscape layout must retain the company button and dashboard.
+adb("shell","wm","size","540x960")
+time.sleep(2)
+node("COMPANY CAREER")
+screen("main-menu-compact")
+company()
+screen("company-dashboard-compact")
+adb("shell","input","keyevent","KEYCODE_BACK")
+node("COMPANY CAREER")
+# Real app process must not have fatal activity exceptions.
+logs=adb("logcat","-d","-s","AndroidRuntime")
+(OUT/"android-runtime.log").write_text(logs)
+assert not ("FATAL EXCEPTION" in logs and PACKAGE in logs),logs
+print("DEVICE QA: company entry, dashboard, launch, HOME/resume pause, Back abandonment, insured in-game crash, process death recovery, duplicate recovery, compact screen; 9 user-path cases passed")

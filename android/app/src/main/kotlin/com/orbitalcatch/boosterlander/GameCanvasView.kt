@@ -30,6 +30,7 @@ class GameCanvasView(context: Context, private val showMenu: () -> Unit) : View(
     internal var requestCompany = 0L
     private var companyId = 0L
     private var companyRun = false
+    internal val companySession get() = companyRun
     private var companyResult = 0
     private var companyScore = 0
     internal var openCompanyDashboard = false
@@ -226,6 +227,8 @@ class GameCanvasView(context: Context, private val showMenu: () -> Unit) : View(
             return
         }
         val fromCompany=companyRun
+        // Arcade is independent; an uncommitted company result stays locked in the ledger.
+        company.flush()
         companyRun=false
         companyId=0L
         val request=career.pending.takeIf { index==-4 }
@@ -241,6 +244,17 @@ class GameCanvasView(context: Context, private val showMenu: () -> Unit) : View(
         postInvalidateOnAnimation()
     }
 
+    internal fun resumeCompany() {
+        if(!companyRun || active) return
+        if(flight) {
+            paused=true // require explicit tap; never step simulation while backgrounded
+            active=true
+            lastFrameNanos=0L
+            audio.start()
+            invalidate()
+        } else resumeReport()
+    }
+
     fun resumeReport() {
         if(active || !atReport) return
         active=true
@@ -249,10 +263,13 @@ class GameCanvasView(context: Context, private val showMenu: () -> Unit) : View(
         invalidate()
     }
 
-    fun onPauseView() {
-        if(companyRun && companyId != 0L) {
+    fun onPauseView(abandon: Boolean = true) {
+        if(companyRun && companyId != 0L && (abandon || companyResult!=0)) {
             val outcome=if(companyResult==0) 4 else companyResult
-            if(company.settle(companyId,outcome,companyScore)) companyId=0L
+            if(company.settle(companyId,outcome,companyScore)) {
+                companyId=0L
+                if(companyResult!=0) award=company.outcomeText()
+            }
         }
         active = false
         exporter.cancel()
@@ -279,6 +296,7 @@ class GameCanvasView(context: Context, private val showMenu: () -> Unit) : View(
     }
 
     fun onDestroyView() {
+        company.flush()
         active = false
         audio.stop()
         exporter.cancel()
@@ -333,6 +351,10 @@ class GameCanvasView(context: Context, private val showMenu: () -> Unit) : View(
         val fuel=buf[F.FUEL_LEFT]
         val score=buf[50].toInt()
         if(companyRun) {
+            if(companyResult!=0) {
+                if(company.flush() && companyId!=0L) { companyId=0L; award=company.outcomeText() }
+                return
+            }
             val outcome=if(assisted) 3 else if(buf[0].toInt()==4) 2 else 1
             companyResult=outcome
             companyScore=score

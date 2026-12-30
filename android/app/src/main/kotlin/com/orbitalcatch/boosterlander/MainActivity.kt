@@ -111,14 +111,17 @@ class MainActivity : ComponentActivity() {
     override fun onPause() {
         // An interrupted landing stays frozen until the player explicitly resumes it.
         if (gameView.isVisible) {
-            if (gameView.atReport) gameView.onPauseView() else showMenu()
+            if (gameView.companySession) gameView.onPauseView(abandon=false)
+            else if (gameView.atReport) gameView.onPauseView() else showMenu()
         }
         super.onPause()
     }
 
     override fun onResume() {
         super.onResume()
-        if (gameView.isVisible) gameView.resumeReport()
+        if (gameView.isVisible) {
+            if(gameView.companySession) gameView.resumeCompany() else gameView.resumeReport()
+        }
     }
 
     override fun onDestroy() {

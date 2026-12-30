@@ -10,24 +10,21 @@ import java.text.NumberFormat
 /** A single committed snapshot is both the financial ledger and its outstanding contract token. */
 internal class CompanyCareer(private val prefs: SharedPreferences) {
     private val key = "company_career_v1"
-    var state = CompanyState.decode(prefs.getString(key, null)) ?: CompanyState()
-        private set
-    init {
-        // A process death cannot turn an outstanding contract into a free retry.
-        if (state.pending != 0L) settle(state.pending, 4, 0)
-    }
-    private fun save(next: CompanyState): Boolean {
-        if (next == state) return false
-        if (!prefs.edit().putString(key, next.encode()).commit()) return false
-        state = next
-        return true
-    }
-    fun begin(cover: Boolean = false): Long {
-        if (!save(state.start(cover))) return 0L
-        return state.pending
-    }
-    fun settle(id: Long, outcome: Int, score: Int): Boolean = save(state.settle(id,outcome,score))
-
+    private val journal = "company_result_journal_v1"
+    private val ledger = CompanyLedger(object: CompanyStore {
+        override fun read() = prefs.getString(key,null)
+        override fun write(snapshot: String) = prefs.edit().putString(key,snapshot).commit()
+        override fun readJournal() = prefs.getString(journal,null)
+        override fun writeJournal(result: String?): Boolean {
+            val edit=prefs.edit()
+            if(result==null) edit.remove(journal) else edit.putString(journal,result)
+            return edit.commit()
+        }
+    })
+    val state get() = ledger.state
+    fun begin(cover: Boolean = false) = ledger.begin(cover)
+    fun settle(id: Long, outcome: Int, score: Int) = ledger.settle(id,outcome,score)
+    fun flush() = ledger.flush()
     private fun n(value: Long) = NumberFormat.getIntegerInstance(L.locale).format(value)
     private fun market(s: CompanyState): String {
         val share = NumberFormat.getNumberInstance(L.locale).apply {
@@ -54,8 +51,25 @@ internal class CompanyCareer(private val prefs: SharedPreferences) {
             t("market cap","piyasa değeri","valor de mercado") + " " + signed(s.lastCap) + "k"
     }
     fun show(context: Context, launch: (Int,Long)->Unit) {
-        if (state.pending != 0L) settle(state.pending,4,0)
+        // Never substitute an interruption for an already observed terminal result.
+        flush()
         val s=state
+        if(s.pending!=0L) {
+            AlertDialog.Builder(context)
+                .setTitle(t("Result pending","Sonuç bekliyor","Resultado pendente"))
+                .setMessage(t("The previous contract must be saved before another company flight.",
+                    "Yeni şirket görevinden önce önceki sözleşme kaydedilmeli.",
+                    "O contrato anterior precisa ser salvo antes de outro voo."))
+                .setPositiveButton(t("Retry save","Kaydı dene","Tentar salvar")) { _,_-> show(context,launch) }
+                .setNegativeButton(t("Back","Geri","Voltar"),null).show()
+            return
+        }
+        if(!s.canLaunch) {
+            AlertDialog.Builder(context).setTitle(t("Company archive","Şirket arşivi","Arquivo da empresa"))
+                .setMessage(market(s)+t("The maximum number of contracts has been reached.","Azami sözleşme sayısına ulaşıldı.","O número máximo de contratos foi atingido."))
+                .setPositiveButton(t("Back","Geri","Voltar"),null).show()
+            return
+        }
         val lang=L.lang
         val bars="▁▂▃▄▅▆▇█"
         val low=s.chart.minOrNull() ?: s.cap
@@ -74,14 +88,14 @@ internal class CompanyCareer(private val prefs: SharedPreferences) {
             t("Success revenue","Başarı geliri","Receita") + ": " + n(s.payout) + "k\n" +
             t("Optional insurance: +15k, crash cap loss reduced from 20% to 12%. Hitting the cap floor may reduce loss further.","İsteğe bağlı sigorta: +15k, kaza değer kaybı %20 yerine %12. Alt sınıra ulaşınca kayıp azalabilir.","Seguro opcional: +15k, queda de 20% para 12% em falhas. O limite mínimo pode reduzir a perda.") + "\n" +
             t("Wins / crashes","Başarı / kaza","Êxitos / falhas") + ": ${s.wins} / ${s.losses}\n\n" +
-            t("Imaginary credits, not real money. 100,000 imaginary shares.",
-              "Hayalî kredi, gerçek para değildir. 100.000 sanal hisse.",
-              "Créditos fictícios, sem dinheiro real. 100.000 ações imaginárias.")
+            t("Leaving a live contract early costs its launch fee and may lower value. Backgrounding just pauses play.\nImaginary credits, not real money. 100,000 imaginary shares.",
+              "Aktif görevi erken bırakınca görev bedeli harcanır ve değer düşebilir. Arka plana almak yalnız duraklatır.\nHayalî kredi, gerçek para değildir. 100.000 sanal hisse.",
+              "Sair de um contrato em curso consome a taxa e pode reduzir o valor. Minimizar apenas pausa o jogo.\nCréditos fictícios, sem dinheiro real. 100.000 ações imaginárias.")
         val builder=AlertDialog.Builder(context).setTitle(t("Orbital Catch • Company","Orbital Catch • Şirket","Orbital Catch • Empresa"))
             .setNegativeButton(t("Back","Geri","Voltar"),null)
         if(s.cash<s.expense) {
             builder.setPositiveButton(t("Rescue investment","Kurtarma yatırımı","Investimento de resgate")) { _,_->
-                if (save(state.recapitalize())) show(context,launch)
+                if (ledger.recapitalize()) show(context,launch)
                 else Toast.makeText(context,t("Save failed","Kayıt başarısız","Falha ao salvar"),Toast.LENGTH_LONG).show()
             }
         } else {
@@ -128,7 +142,7 @@ internal class CompanyCareer(private val prefs: SharedPreferences) {
         val scroll=android.widget.ScrollView(context).apply { addView(layout) }
         val dialog=builder.setView(scroll).create()
         investment.setOnClickListener {
-            if(save(state.investFleet())) { dialog.dismiss(); show(context,launch) }
+            if(ledger.investFleet()) { dialog.dismiss(); show(context,launch) }
             else Toast.makeText(context,t("Save failed","Kayıt başarısız","Falha ao salvar"),Toast.LENGTH_LONG).show()
         }
         dialog.show()

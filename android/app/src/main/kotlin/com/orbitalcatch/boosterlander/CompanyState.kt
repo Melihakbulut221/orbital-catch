@@ -31,6 +31,9 @@ internal object CompanyCampaign {
     fun reward(chapter: Int) = 120L + (chapter % chapters.size) * 25L
 }
 
+internal const val COMPANY_MAX_ATTEMPTS = 1_000_000_000L
+private const val COMPANY_MAX_BALANCE = 1_000_000_000L
+
 internal data class CompanyState(
     val cash: Long = 400, val cap: Long = 1200, val chapter: Int = 0,
     val wins: Int = 0, val losses: Int = 0, val nextId: Long = 1,
@@ -40,6 +43,7 @@ internal data class CompanyState(
     val contractIndex get() = if(completed) (wins - chapter).coerceAtLeast(0) % CompanyCampaign.chapters.size else chapter
     val contract get() = CompanyCampaign.chapters[contractIndex]
     val expense get() = (CompanyCampaign.cost(contractIndex) - fleet * 5).coerceAtLeast(20L)
+    val canLaunch get() = pending == 0L && nextId <= COMPANY_MAX_ATTEMPTS
     val investment get() = 120L + 40L * fleet
     fun investFleet(): CompanyState {
         if (fleet >= 3 || pending != 0L || cash < investment + expense) return this
@@ -57,22 +61,22 @@ internal data class CompanyState(
     }
     fun start(cover: Boolean = false): CompanyState {
         val total = expense + if(cover) 15L else 0L
-        if (pending != 0L || cash < total || nextId >= Long.MAX_VALUE - 1) return this
+        if (!canLaunch || cash < total) return this
         return copy(cash = cash - total, pending = nextId, nextId = nextId + 1, insured = cover)
     }
     fun settle(id: Long, outcome: Int, score: Int): CompanyState {
         if (id == 0L || id != pending || outcome !in 1..4) return this
         val gain = if (outcome == 1) payout + (if (score >= 700) 25 else 0) else 0L
         val value = when (outcome) {
-            1 -> (cap + cap / 10 + gain).coerceAtMost(1000000000L)
+            1 -> (cap + cap / 10 + gain).coerceAtMost(COMPANY_MAX_BALANCE)
             2 -> (cap * (if(insured) 88 else 80) / 100).coerceAtLeast(100)
             3 -> cap // assisted demonstration earns nothing
             else -> (cap * 9 / 10).coerceAtLeast(100) // interrupted contract
         }
         return copy(cash = (cash + gain).coerceAtMost(1000000000L), cap = value,
             chapter = if (outcome == 1) (chapter + 1).coerceAtMost(CompanyCampaign.chapters.size) else chapter,
-            wins = if (outcome == 1) (wins + 1).coerceAtMost(1000000) else wins,
-            losses = if (outcome == 2) (losses + 1).coerceAtMost(1000000) else losses,
+            wins = if (outcome == 1) wins + 1 else wins,
+            losses = if (outcome == 2) losses + 1 else losses,
             pending = 0, last = outcome, lastCash = (cash + gain).coerceAtMost(1000000000L) - cash - committedExpense, lastCap = value - cap, insured = false,
             reputation = (reputation + when(outcome) { 1 -> 8; 2 -> -12; 4 -> -3; else -> 0 }).coerceIn(0,100),
             chart = track(value))
@@ -80,16 +84,93 @@ internal data class CompanyState(
     fun encode() = listOf(cash,cap,chapter,wins,losses,nextId,pending,last,lastCash,lastCap,if(insured) 1L else 0L,reputation,fleet).joinToString(",") + ";" + chart.joinToString(",")
     companion object {
         fun decode(value: String?): CompanyState? {
-            val parts = value?.split(';') ?: return null
+            if (value == null || value.length > 512) return null
+            val parts = value.split(';')
             if (parts.size != 2) return null
             val v = parts[0].split(',').map { it.toLongOrNull() ?: return null }
             val c = parts[1].split(',').map { it.toLongOrNull() ?: return null }
             if (v.size != 13 || v[0] !in 0L..1000000000L || v[1] !in 100L..1000000000L ||
-                v[2] !in 0L..CompanyCampaign.chapters.size.toLong() || v[3] !in 0L..1000000L ||
-                v[4] !in 0L..1000000L || v[5] < 1L || v[6] < 0L || v[6] >= v[5] ||
+                v[2] !in 0L..CompanyCampaign.chapters.size.toLong() || v[3] !in 0L..COMPANY_MAX_ATTEMPTS ||
+                v[4] !in 0L..COMPANY_MAX_ATTEMPTS || v[5] !in 1L..(COMPANY_MAX_ATTEMPTS+1) || v[6] < 0L || v[6] >= v[5] ||
                 v[7] !in 0L..6L || v[10] !in 0L..1L || v[11] !in 0L..100L || v[12] !in 0L..3L || (v[6] == 0L && v[10] == 1L) || v[8] !in -1000000000L..1000000000L || v[9] !in -1000000000L..1000000000L ||
                 c.size !in 1..12 || c.any { it !in 100L..1000000000L } || c.last() != v[1]) return null
+            val completedCount=v[5]-1-(if(v[6]!=0L) 1 else 0)
+            if (v[2] != minOf(v[3],CompanyCampaign.chapters.size.toLong()) ||
+                v[3]+v[4]>completedCount || (v[6]!=0L && v[6]!=v[5]-1)) return null
+            if(v[7] in 1L..5L && (c.size<2 || v[9]!=c.last()-c[c.lastIndex-1])) return null
+            if(v[7] in listOf(0L,3L,6L) && v[9]!=0L) return null
+            if(v[7]==1L && v[3]==0L || v[7]==2L && v[4]==0L || v[7]==0L && (v[3]!=0L || v[4]!=0L || c.size!=1)) return null
+            if(v[7]==1L && v[9]<0L || v[7] in 2L..4L && v[9]>0L || v[7]==5L && v[9]>0L) return null
+            if(v[7] in 2L..4L && v[8]>=0L || v[7]==5L && v[8]!=250L || v[7]==6L && v[8]>=0L) return null
             return CompanyState(v[0],v[1],v[2].toInt(),v[3].toInt(),v[4].toInt(),v[5],v[6],v[7].toInt(),v[8],v[9],c,v[10]==1L,v[11].toInt(),v[12].toInt())
         }
     }
+}
+
+/** Pending resolutions are immutable once observed; retry never substitutes a later outcome.
+ * The adapter returns true only after durable acknowledgement.
+ */
+internal interface CompanyStore {
+    fun read(): String?
+    fun write(snapshot: String): Boolean
+    fun readJournal(): String?
+    fun writeJournal(result: String?): Boolean
+}
+
+internal class CompanyLedger(private val store: CompanyStore) {
+    var state = CompanyState.decode(runCatching { store.read() }.getOrNull()) ?: CompanyState()
+        private set
+    private data class Resolution(val id: Long, val outcome: Int, val score: Int) {
+        fun encode() = "$id,$outcome,$score"
+    }
+    private fun recoverResolution(): Resolution? {
+        val raw=runCatching { store.readJournal() }.getOrNull() ?: return null
+        if(raw.length>64) return null
+        val p=raw.split(',')
+        if(p.size!=3) return null
+        val id=p[0].toLongOrNull() ?: return null
+        val outcome=p[1].toIntOrNull() ?: return null
+        val score=p[2].toIntOrNull() ?: return null
+        return if(id==state.pending && id!=0L && outcome in 1..4) Resolution(id,outcome,score) else null
+    }
+    private var resolution: Resolution? = null
+    val unresolved get() = resolution!=null
+    init {
+        // Recovery after process death: the flight itself is not serializable.
+        // A durable pending token without a result is an interrupted contract.
+        if(state.pending!=0L) {
+            resolution=recoverResolution() ?: Resolution(state.pending,4,0)
+            flush()
+        }
+    }
+    private fun save(next: CompanyState): Boolean {
+        if(next==state) return false
+        if(!runCatching { store.write(next.encode()) }.getOrDefault(false)) return false
+        state=next
+        return true
+    }
+    fun flush(): Boolean {
+        val r=resolution ?: return true
+        // A tiny write-ahead journal makes a failed snapshot recoverable after restart.
+        // If both writes fail, retain the result in RAM and block company launches.
+        runCatching { store.writeJournal(r.encode()) }
+        if(!save(state.settle(r.id,r.outcome,r.score))) return false
+        resolution=null
+        runCatching { store.writeJournal(null) }
+        return true
+    }
+    fun begin(cover: Boolean=false): Long {
+        if(!flush() || !save(state.start(cover))) return 0L
+        return state.pending
+    }
+    fun settle(id: Long,outcome: Int,score: Int): Boolean {
+        if(id==0L || id!=state.pending || outcome !in 1..4) return false
+        val previous=resolution
+        if(previous==null) resolution=Resolution(id,outcome,score)
+        // A duplicate or contradictory callback cannot replace the first result.
+        return flush()
+    }
+    fun retry(): Boolean = flush()
+    fun recapitalize(): Boolean = flush() && save(state.recapitalize())
+    fun investFleet(): Boolean = flush() && save(state.investFleet())
 }
