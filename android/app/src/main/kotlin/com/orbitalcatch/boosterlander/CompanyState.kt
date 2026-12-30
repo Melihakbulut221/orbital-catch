@@ -35,12 +35,18 @@ internal data class CompanyState(
     val cash: Long = 400, val cap: Long = 1200, val chapter: Int = 0,
     val wins: Int = 0, val losses: Int = 0, val nextId: Long = 1,
     val pending: Long = 0, val last: Int = 0, val lastCash: Long = 0,
-    val lastCap: Long = 0, val chart: List<Long> = listOf(1200), val insured: Boolean = false
+    val lastCap: Long = 0, val chart: List<Long> = listOf(1200), val insured: Boolean = false, val reputation: Int = 50, val fleet: Int = 0
 ) {
-    val contract get() = CompanyCampaign.chapters[chapter % CompanyCampaign.chapters.size]
-    val expense get() = CompanyCampaign.cost(chapter)
+    val contractIndex get() = if(completed) (wins - chapter).coerceAtLeast(0) % CompanyCampaign.chapters.size else chapter
+    val contract get() = CompanyCampaign.chapters[contractIndex]
+    val expense get() = (CompanyCampaign.cost(contractIndex) - fleet * 5).coerceAtLeast(20L)
+    val investment get() = 120L + 40L * fleet
+    fun investFleet(): CompanyState {
+        if (fleet >= 3 || pending != 0L || cash < investment + expense) return this
+        return copy(cash = cash - investment, fleet = fleet + 1, last = 6, lastCash = -investment, lastCap = 0)
+    }
     val committedExpense get() = expense + if(insured) 15L else 0L
-    val payout get() = CompanyCampaign.reward(chapter)
+    val payout get() = CompanyCampaign.reward(contractIndex)
     val completed get() = chapter == CompanyCampaign.chapters.size
     private fun track(newCap: Long) = (chart + newCap).takeLast(12)
     fun recapitalize(): CompanyState {
@@ -67,22 +73,23 @@ internal data class CompanyState(
             chapter = if (outcome == 1) (chapter + 1).coerceAtMost(CompanyCampaign.chapters.size) else chapter,
             wins = if (outcome == 1) (wins + 1).coerceAtMost(1000000) else wins,
             losses = if (outcome == 2) (losses + 1).coerceAtMost(1000000) else losses,
-            pending = 0, last = outcome, lastCash = gain - committedExpense, lastCap = value - cap, insured = false,
+            pending = 0, last = outcome, lastCash = (cash + gain).coerceAtMost(1000000000L) - cash - committedExpense, lastCap = value - cap, insured = false,
+            reputation = (reputation + when(outcome) { 1 -> 8; 2 -> -12; 4 -> -3; else -> 0 }).coerceIn(0,100),
             chart = track(value))
     }
-    fun encode() = listOf(cash,cap,chapter,wins,losses,nextId,pending,last,lastCash,lastCap,if(insured) 1L else 0L).joinToString(",") + ";" + chart.joinToString(",")
+    fun encode() = listOf(cash,cap,chapter,wins,losses,nextId,pending,last,lastCash,lastCap,if(insured) 1L else 0L,reputation,fleet).joinToString(",") + ";" + chart.joinToString(",")
     companion object {
         fun decode(value: String?): CompanyState? {
             val parts = value?.split(';') ?: return null
             if (parts.size != 2) return null
             val v = parts[0].split(',').map { it.toLongOrNull() ?: return null }
             val c = parts[1].split(',').map { it.toLongOrNull() ?: return null }
-            if (v.size != 11 || v[0] !in 0L..1000000000L || v[1] !in 100L..1000000000L ||
+            if (v.size != 13 || v[0] !in 0L..1000000000L || v[1] !in 100L..1000000000L ||
                 v[2] !in 0L..CompanyCampaign.chapters.size.toLong() || v[3] !in 0L..1000000L ||
                 v[4] !in 0L..1000000L || v[5] < 1L || v[6] < 0L || v[6] >= v[5] ||
-                v[7] !in 0L..5L || v[10] !in 0L..1L || (v[6] == 0L && v[10] == 1L) || v[8] !in -1000000000L..1000000000L || v[9] !in -1000000000L..1000000000L ||
+                v[7] !in 0L..6L || v[10] !in 0L..1L || v[11] !in 0L..100L || v[12] !in 0L..3L || (v[6] == 0L && v[10] == 1L) || v[8] !in -1000000000L..1000000000L || v[9] !in -1000000000L..1000000000L ||
                 c.size !in 1..12 || c.any { it !in 100L..1000000000L } || c.last() != v[1]) return null
-            return CompanyState(v[0],v[1],v[2].toInt(),v[3].toInt(),v[4].toInt(),v[5],v[6],v[7].toInt(),v[8],v[9],c,v[10]==1L)
+            return CompanyState(v[0],v[1],v[2].toInt(),v[3].toInt(),v[4].toInt(),v[5],v[6],v[7].toInt(),v[8],v[9],c,v[10]==1L,v[11].toInt(),v[12].toInt())
         }
     }
 }
