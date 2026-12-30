@@ -1,0 +1,102 @@
+package com.orbitalcatch.boosterlander
+
+import android.app.AlertDialog
+import android.content.Context
+import android.content.SharedPreferences
+import android.widget.Toast
+import com.orbitalcatch.boosterlander.L.t
+import java.text.NumberFormat
+
+/** A single committed snapshot is both the financial ledger and its outstanding contract token. */
+internal class CompanyCareer(private val prefs: SharedPreferences) {
+    private val key = "company_career_v1"
+    var state = CompanyState.decode(prefs.getString(key, null)) ?: CompanyState()
+        private set
+    init {
+        // A process death cannot turn an outstanding contract into a free retry.
+        if (state.pending != 0L) settle(state.pending, 4, 0)
+    }
+    private fun save(next: CompanyState): Boolean {
+        if (next == state) return false
+        if (!prefs.edit().putString(key, next.encode()).commit()) return false
+        state = next
+        return true
+    }
+    fun begin(cover: Boolean = false): Long {
+        if (!save(state.start(cover))) return 0L
+        return state.pending
+    }
+    fun settle(id: Long, outcome: Int, score: Int): Boolean = save(state.settle(id,outcome,score))
+
+    private fun n(value: Long) = NumberFormat.getIntegerInstance(L.locale).format(value)
+    private fun market(s: CompanyState): String {
+        val share = NumberFormat.getNumberInstance(L.locale).apply {
+            minimumFractionDigits=2
+            maximumFractionDigits=2
+        }.format(s.cap / 100.0)
+        return t("Cash balance","Nakit bakiye","Caixa") + ": " + n(s.cash) + " k cr\n" +
+            t("Market cap","Piyasa değeri","Valor de mercado") + ": " + n(s.cap) + " k cr\n" +
+            t("Simulated share price","Sanal hisse fiyatı","Preço simulado") + ": " + share + " cr\n"
+    }
+    private fun signed(value: Long) = (if (value > 0) "+" else "") + n(value)
+    fun outcomeText(): String {
+        val s=state
+        val title=when(s.last) {
+            1 -> t("Contract fulfilled","Sözleşme tamamlandı","Contrato cumprido")
+            2 -> t("Recovery failed","Kurtarma başarısız","Recuperação falhou")
+            3 -> t("Demo: no reward","Demo: ödül yok","Demo: sem prêmio")
+            4 -> t("Contract interrupted","Sözleşme kesildi","Contrato interrompido")
+            5 -> t("Rescue investment","Kurtarma yatırımı","Investimento de resgate")
+            else -> return ""
+        }
+        return "$title — " + t("cash","nakit","caixa") + " " + signed(s.lastCash) + "k • " +
+            t("market cap","piyasa değeri","valor de mercado") + " " + signed(s.lastCap) + "k"
+    }
+    fun show(context: Context, launch: (Int,Long)->Unit) {
+        if (state.pending != 0L) settle(state.pending,4,0)
+        val s=state
+        val lang=L.lang
+        val bars="▁▂▃▄▅▆▇█"
+        val low=s.chart.minOrNull() ?: s.cap
+        val high=s.chart.maxOrNull() ?: s.cap
+        val spark=s.chart.map { bars[if(high==low) 3 else (((it-low)*7/(high-low)).toInt().coerceIn(0,7))] }.joinToString("")
+        val contract=s.contract
+        val body=market(s) + " " + spark + "\n" +
+            t("Last outcomes","Son işlemler","Últimos resultados") + " • " + outcomeText() + "\n\n" +
+            (if (s.completed) t("EPILOGUE • Commercial operations","EPİLOG • Ticari operasyonlar","EPÍLOGO • Operações comerciais")
+            else t("CHAPTER","BÖLÜM","CAPÍTULO") + " ${s.chapter+1}/${CompanyCampaign.chapters.size}") +
+            " — " + contract.title(lang) + "\n" + contract.story(lang) + "\n\n" +
+            t("Objective: complete a manual successful landing. Bonus for 700+ score.",
+              "Hedef: manuel olarak güvenli iniş yap. 700+ puan için ek prim.",
+              "Objetivo: faça um pouso manual bem-sucedido. Bônus acima de 700.") + "\n" +
+            t("Launch cost","Görev maliyeti","Custo") + ": " + n(s.expense) + "k • " +
+            t("Success revenue","Başarı geliri","Receita") + ": " + n(s.payout) + "k\n" +
+            t("Optional insurance: +15k, crash cap loss reduced from 20% to 12%. Hitting the cap floor may reduce loss further.","İsteğe bağlı sigorta: +15k, kaza değer kaybı %20 yerine %12. Alt sınıra ulaşınca kayıp azalabilir.","Seguro opcional: +15k, queda de 20% para 12% em falhas. O limite mínimo pode reduzir a perda.") + "\n" +
+            t("Wins / crashes","Başarı / kaza","Êxitos / falhas") + ": ${s.wins} / ${s.losses}\n\n" +
+            t("Imaginary credits, not real money. 100,000 imaginary shares.",
+              "Hayalî kredi, gerçek para değildir. 100.000 sanal hisse.",
+              "Créditos fictícios, sem dinheiro real. 100.000 ações imaginárias.")
+        val builder=AlertDialog.Builder(context).setTitle(t("Orbital Catch • Company","Orbital Catch • Şirket","Orbital Catch • Empresa"))
+            .setMessage(body).setNegativeButton(t("Back","Geri","Voltar"),null)
+        if(s.cash<s.expense) {
+            builder.setPositiveButton(t("Rescue investment","Kurtarma yatırımı","Investimento de resgate")) { _,_->
+                if (save(state.recapitalize())) show(context,launch)
+                else Toast.makeText(context,t("Save failed","Kayıt başarısız","Falha ao salvar"),Toast.LENGTH_LONG).show()
+            }
+        } else {
+            builder.setPositiveButton(t("Fly contract","Göreve başla","Iniciar contrato")) { _,_->
+                val flight=state.contract.flight
+                val id=begin()
+                if(id != 0L) launch(flight,id)
+                else Toast.makeText(context,t("Save failed","Kayıt başarısız","Falha ao salvar"),Toast.LENGTH_LONG).show()
+            }
+        }
+        if(s.cash >= s.expense + 15L) builder.setNeutralButton(t("Insured flight","Sigortalı görev","Voo segurado")) { _,_->
+            val flight=state.contract.flight
+            val id=begin(true)
+            if(id != 0L) launch(flight,id)
+            else Toast.makeText(context,t("Save failed","Kayıt başarısız","Falha ao salvar"),Toast.LENGTH_LONG).show()
+        }
+        builder.show()
+    }
+}
