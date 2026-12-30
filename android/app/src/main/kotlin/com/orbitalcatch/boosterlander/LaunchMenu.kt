@@ -132,6 +132,13 @@ class LaunchMenu(
         isFocusable=true
         setOnClickListener { deck(FlightDeck.MEDALS,selected) }
     }
+    private val company = label(bold, mint, .045f).apply {
+        isFocusable=true
+        setOnClickListener { game.company.show(context) { index, id ->
+            game.requestCompany=id
+            launch(index,false)
+        } }
+    }
     private var brief:LaunchBriefing?=null
     override fun onDetachedFromWindow() {
         brief?.dismiss()
@@ -159,7 +166,7 @@ class LaunchMenu(
             deck(FlightDeck.SPECIAL,paused.coerceAtLeast(0))
         }
     }
-    private val main = listOf(logo, subtitle, number, missionName, records, previous, next, play, help, sound, training, demo, career, daily, free, series)
+    private val main = listOf(logo, subtitle, number, missionName, records, previous, next, play, help, sound, training, demo, career, daily, free, series, company)
 
     private val localeButton = label(bold, white, .05f).apply {
         isFocusable = true
@@ -294,6 +301,7 @@ class LaunchMenu(
         records.text = game.recordSummary(Flights.recordKey(0,selected,0))
         training.text = strings.getString(if (Flights.lessons.any { game.canResume(-it) }) R.string.continue_practice else R.string.training)
         career.text=strings.getString(R.string.career,game.career.xp)
+        company.text=L.t("COMPANY CAREER","ŞİRKET KARİYERİ","CARREIRA EMPRESA")
         series.text = strings.getString(R.string.series_progress,
             game.circuit.name.uppercase(L.locale), game.circuit.step, game.circuit.goals.size)
         free.text = strings.getString(R.string.forward_label, L.scenario(15).uppercase(L.locale))
@@ -308,6 +316,7 @@ class LaunchMenu(
             free.fit(11.5f, 143)
             series.fit(11.5f, 143)
             career.fit(11.5f, 143)
+            company.fit(11.5f, 143)
             play.fit(19f, 153)
             training.fit(11f, 176)
             centerPlayLabel()
@@ -440,7 +449,7 @@ class LaunchMenu(
         }
         training.fit(11f, 176)
         demo.fit(11f, 110)
-        for(b in listOf(career,daily,series,free)) {
+        for(b in listOf(career,daily,series,free,company)) {
             b.fit(11.5f, 143)
             b.background=surface(0xee071a30.toInt(),true)
         }
@@ -507,10 +516,11 @@ class LaunchMenu(
         measure(records, 218, 14)
         measure(training, 188, 42)
         measure(demo, 120, 42)
-        measure(career, 152, 46)
-        measure(daily, 152, 46)
-        measure(series, 152, 46)
-        measure(free, 152, 46)
+        measure(career, 152, 38)
+        measure(daily, 152, 38)
+        measure(series, 152, 38)
+        measure(free, 152, 38)
+        measure(company, 152, 38)
         measure(play, 188, 56)
         measure(help, 55, 56)
         measure(sound, 55, 56)
@@ -540,9 +550,10 @@ class LaunchMenu(
         place(localeButton, rightX + 40, 0)
         options.forEachIndexed { i, option -> place(option, rightX - 54, 58 + i * 54) }
         place(free,rightX,157)
-        place(series,rightX,213)
-        place(career,rightX,269)
-        place(daily,rightX,325)
+        place(series,rightX,201)
+        place(career,rightX,245)
+        place(company,rightX,289)
+        place(daily,rightX,333)
         place(play, 0, 264)
         place(help, 198, 264)
         place(sound, 263, 264)
