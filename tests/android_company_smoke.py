@@ -51,14 +51,20 @@ def assert_right_column():
     r=snapshot()
     company=next(n for n in r.iter("node") if n.get("text","").strip().upper()=="COMPANY CAREER")
     cb=list(map(int,re.findall(r"\d+",company.attrib["bounds"])))
+    # The app intentionally rotates its landscape root when the OS display
+    # is portrait. UIAutomator reports physical screen coordinates in both.
+    rotated=(cb[2]-cb[0]) < (cb[3]-cb[1])
+    same_axis=(1,3) if rotated else (0,2)
+    flow_axis=(0,2) if rotated else (1,3)
     group=[]
     for n in r.iter("node"):
         if not n.get("text","").strip(): continue
         b=list(map(int,re.findall(r"\d+",n.get("bounds",""))))
-        if len(b)==4 and abs(b[0]-cb[0])<3 and abs(b[2]-cb[2])<3: group.append(b)
-    group.sort(key=lambda b:b[1])
+        if len(b)==4 and all(abs(b[i]-cb[i])<3 for i in same_axis): group.append(b)
+    group.sort(key=lambda b:b[flow_axis[0]])
+    print("Company control bounds", "rotated" if rotated else "landscape", group,flush=True)
     assert len(group)==5,group
-    assert all(a[3]<=b[1] for a,b in zip(group,group[1:])),group
+    assert all(a[flow_axis[1]]<=b[flow_axis[0]] for a,b in zip(group,group[1:])),group
 
 def assert_old_pilot_records():
     root=ET.fromstring(adb("shell","run-as",PACKAGE,"cat",PREF))
