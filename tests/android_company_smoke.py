@@ -53,8 +53,16 @@ def node(name,timeout=20):
     end=time.monotonic()+timeout
     while time.monotonic()<end:
         try:
-            n=next((n for n in snapshot().iter("node") if n.get("text","").strip().upper()==name.upper() or n.get("content-desc","").strip().upper()==name.upper()),None)
+            tree=snapshot()
+            n=next((n for n in tree.iter("node") if n.get("text","").strip().upper()==name.upper() or n.get("content-desc","").strip().upper()==name.upper()),None)
             if n is not None: return n
+            # Disposable fresh-device onboarding, not an app permission or user consent.
+            full=next((n for n in tree.iter("node") if n.get("package")=="android" and n.get("text")=="Viewing full screen"),None)
+            got=next((n for n in tree.iter("node") if n.get("package")=="android" and n.get("text")=="Got it"),None)
+            if full is not None and got is not None:
+                x1,y1,x2,y2=map(int,re.findall(r"\d+",got.attrib["bounds"]))
+                adb("shell","input","tap",str((x1+x2)//2),str((y1+y2)//2))
+                print("Dismissed Android fullscreen onboarding",flush=True)
         except (ET.ParseError,subprocess.CalledProcessError): pass
         time.sleep(1)
     raise AssertionError("UI control not found: "+name)
@@ -101,6 +109,7 @@ node("COMPANY CAREER")
 assert_right_column()
 assert_old_pilot_records()
 screen("main-menu-16x9")
+print("PASS company menu, 16x9 layout and legacy pilot seed",flush=True)
 # Verify UI entry point is a launchable separate company, then normal
 # background/minimize retains its outstanding contract without changing finances.
 company()
@@ -109,26 +118,39 @@ assert first[0]==370 and first[1]==1200 and first[6]==1,first
 adb("shell","input","keyevent","KEYCODE_HOME")
 time.sleep(3)
 adb("shell","am","start","-W","-n",ACTIVITY)
-time.sleep(3)
+time.sleep(20)
 assert state()[0]==first,state()
 screen("background-resume-paused")
-# Explicit Back is an abandonment; it settles exactly once.
+print("PASS HOME/resume retained active contract for 20s",flush=True)
+# Resume actual paused game via its documented Enter key action. Untouched
+# game flight must now fail, proving it did not remain frozen.
+adb("shell","input","keyevent","KEYCODE_ENTER")
+crash=await_state(lambda x:x[6]==0 and x[7] in (1,2),120)
+assert crash[7]==2 and crash[0]==370 and crash[1]==960 and crash[11]==38,crash
+screen("resumed-contract-crash")
 menu()
-after=await_state(lambda x:x[6]==0 and x[7]==4,15)
-assert after[0]==370 and after[1]==1080 and after[11]==47,after
-# Abandon result should not apply again while the player visits another screen.
-time.sleep(2)
-assert state()[0]==after
+assert state()[0]==crash
+print("PASS explicit resume and real in-game uninsured crash",flush=True)
+# Verify insured flight loss applies directly from a real game crash.
 company()
 tap("Insured flight")
 insured=await_state(lambda x:x[6]>0,15)
-assert insured[0]==after[0]-45 and insured[10]==1,insured
-# Untouched arcade flight must fail its company contract on the actual game loop.
-crash=await_state(lambda x:x[6]==0 and x[7] in (1,2),120)
-assert crash[7]==2 and crash[1]==insured[1]*88//100 and crash[4]==1,crash
-screen("company-crash-report")
+assert insured[0]==crash[0]-45 and insured[10]==1,insured
+insuredCrash=await_state(lambda x:x[6]==0 and x[7] in (1,2),120)
+assert insuredCrash[7]==2 and insuredCrash[1]==insured[1]*88//100 and insuredCrash[4]==2,insuredCrash
+screen("company-insured-crash-report")
 menu()
-assert state()[0]==crash
+assert state()[0]==insuredCrash
+print("PASS insured actual in-game crash",flush=True)
+# Explicit Back abandons exactly once.
+company()
+started=launch()
+menu()
+after=await_state(lambda x:x[6]==0 and x[7]==4,15)
+assert after[0]==started[0] and after[1]==max(100,started[1]*9//10),after
+time.sleep(2)
+assert state()[0]==after
+print("PASS explicit Back and duplicate abandonment",flush=True)
 # Closing the process mid-flight is a real interrupted contract; on restart the
 # persisted pending token is consumed once without a fictitious success.
 company()
@@ -142,6 +164,7 @@ adb("shell","am","force-stop",PACKAGE)
 adb("shell","am","start","-W","-n",ACTIVITY)
 node("COMPANY CAREER")
 assert state()[0]==cold
+print("PASS cold restart and duplicate recovery",flush=True)
 # A smaller landscape layout must retain the company button and dashboard.
 adb("shell","wm","size","540x960")
 time.sleep(2)
@@ -157,4 +180,4 @@ assert_old_pilot_records()
 logs=adb("logcat","-d","-s","AndroidRuntime")
 (OUT/"android-runtime.log").write_text(logs)
 assert not ("FATAL EXCEPTION" in logs and PACKAGE in logs),logs
-print("DEVICE QA: company entry, dashboard, launch, HOME/resume pause, Back abandonment, insured in-game crash, process death recovery, duplicate recovery, compact screen; 12 user-path and migration/layout cases passed")
+print("DEVICE QA: company entry, dashboard, launch, HOME pause, explicit resume, uninsured and insured in-game crashes, Back abandonment, process death recovery, duplicate recovery, compact screen; 12 user-path and migration/layout cases passed")
