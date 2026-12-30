@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 src=android/app/src/main/kotlin/com/orbitalcatch/boosterlander
-sources=("$src/L.kt" "$src/PilotCareer.kt" "$src/FlightCircuit.kt" "$src/FlightRecords.kt" tests/career/*.kt)
+sources=("$src/L.kt" "$src/PilotCareer.kt" "$src/CompanyState.kt" "$src/FlightCircuit.kt" "$src/FlightRecords.kt" tests/career/*.kt)
 out=$(mktemp -d "${TMPDIR:-/tmp}/orbitalcatch-career.XXXXXXXX")
 trap 'rm -rf "$out"' EXIT
 
