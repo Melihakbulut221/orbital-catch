@@ -134,10 +134,13 @@ class LaunchMenu(
     }
     private val company = label(bold, mint, .045f).apply {
         isFocusable=true
-        setOnClickListener { game.company.show(context) { index, id ->
+        setOnClickListener { showCompany() }
+    }
+    internal fun showCompany() {
+        game.company.show(context) { index, id ->
             game.requestCompany=id
             launch(index,false)
-        } }
+        }
     }
     private var brief:LaunchBriefing?=null
     override fun onDetachedFromWindow() {
