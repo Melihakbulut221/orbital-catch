@@ -32,6 +32,7 @@ class GameCanvasView(context: Context, private val showMenu: () -> Unit) : View(
     private var companyRun = false
     private var companyResult = 0
     private var companyScore = 0
+    internal var openCompanyDashboard = false
     private val exporter = ReplayExporter(context)
     var sharing = false
         private set
@@ -182,7 +183,7 @@ class GameCanvasView(context: Context, private val showMenu: () -> Unit) : View(
     }
 
     private fun advanceFlight() {
-        if(companyRun) { showMenu(); return }
+        if(companyRun) { openCompanyDashboard=true; showMenu(); return }
         if(buf[F.ASSISTED]>.5f) { retryFlight(true); return }
         if(practiceAfterCrash>0) { start(-practiceAfterCrash); return }
         if(inSeries && scenario==0) {
@@ -417,6 +418,7 @@ class GameCanvasView(context: Context, private val showMenu: () -> Unit) : View(
         hud.replayControl=replay
         hud.practiceScenario=practiceAfterCrash
         hud.inSeries=inSeries
+        hud.companyRun=companyRun
         hud.slowUsed=usedSlow
         hud.fixedSpeed=fixed
         hud.legacyDaily=legacy
