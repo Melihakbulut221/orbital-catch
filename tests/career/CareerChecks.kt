@@ -151,6 +151,7 @@ private fun seriesAndSettings() {
 }
 
 fun main() {
+    companyChecks()
     seriesAndSettings()
     L.select(0)
     progressChecks()
