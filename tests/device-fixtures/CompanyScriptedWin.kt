@@ -32,11 +32,13 @@ class CompanyScriptedWin : Instrumentation() {
         while(SystemClock.uptimeMillis()<end) {
             val root=uiAutomation.rootInActiveWindow
             val nodes=root?.findAccessibilityNodeInfosByText(label).orEmpty()
-            val node=nodes.firstOrNull{it.text?.toString()==label && it.isEnabled}
+            val node=nodes.firstOrNull{it.text?.toString()?.trim()?.equals(label,ignoreCase=true)==true && it.isEnabled}
             if(root?.findAccessibilityNodeInfosByText("Viewing full screen")?.isNotEmpty()==true) {
                 root.findAccessibilityNodeInfosByText("Got it").firstOrNull{it.isEnabled}?.performAction(AccessibilityNodeInfo.ACTION_CLICK)
             }
             if(node!=null && node.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return
+            if(node!=null && node.parent?.performAction(AccessibilityNodeInfo.ACTION_CLICK)==true) return
+            Log.d("CompanyFixture","Dialog probe: "+root?.className+" "+nodes.map{it.text})
             SystemClock.sleep(100)
         }
         error("Missing clickable label: "+label)
