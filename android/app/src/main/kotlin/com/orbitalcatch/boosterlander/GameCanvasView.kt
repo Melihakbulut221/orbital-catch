@@ -26,6 +26,10 @@ class GameCanvasView(context: Context, private val showMenu: () -> Unit) : View(
         get() = prefs.getBoolean("show_ghost",false)
         set(value) { prefs.edit { putBoolean("show_ghost",value) }; invalidate() }
     internal val career = PilotCareer(prefs)
+    internal val company = CompanyCareer(prefs)
+    internal var requestCompany = 0L
+    private var companyId = 0L
+    private var companyRun = false
     private val exporter = ReplayExporter(context)
     var sharing = false
         private set
@@ -101,7 +105,7 @@ class GameCanvasView(context: Context, private val showMenu: () -> Unit) : View(
 
     fun recordSummary(index:Int) = recordBook.summary(index)
     fun legacySummary(mission:Int) = recordBook.summary(Flights.oldRecordKey(0,mission,0))
-    fun canResume(index:Int) = flight && index == (if(scenario!=0) -scenario else mission)
+    fun canResume(index:Int) = !companyRun && flight && index == (if(scenario!=0) -scenario else mission)
     fun canResume(index:Int, day:Int, goal:Int, fixed:Boolean=false,legacy:Boolean=false) = canResume(index) &&
         (index!=-4 || suspendedDaily==DailyRequest(day,goal,fixed,legacy)) &&
         (index!=-15 || activeSettings==career.freeFlight)
@@ -167,6 +171,7 @@ class GameCanvasView(context: Context, private val showMenu: () -> Unit) : View(
     }
 
     private fun retryFlight(demo:Boolean=false) {
+        if(companyRun) { showMenu(); return }
         launchDay=Flights.today()
         if(scenario!=4) day=launchDay
         sim.restart()
@@ -175,6 +180,7 @@ class GameCanvasView(context: Context, private val showMenu: () -> Unit) : View(
     }
 
     private fun advanceFlight() {
+        if(companyRun) { showMenu(); return }
         if(buf[F.ASSISTED]>.5f) { retryFlight(true); return }
         if(practiceAfterCrash>0) { start(-practiceAfterCrash); return }
         if(inSeries && scenario==0) {
@@ -199,6 +205,22 @@ class GameCanvasView(context: Context, private val showMenu: () -> Unit) : View(
 
     fun play(index:Int, demo:Boolean) {
         if(active) return
+        val contractId=requestCompany
+        requestCompany=0L
+        if(contractId != 0L) {
+            companyId=contractId
+            companyRun=true
+            start(index)
+            requestSeries=false
+            career.pending=null
+            active=true
+            paused=false
+            lastFrameNanos=0L
+            audio.start()
+            postInvalidateOnAnimation()
+            return
+        }
+        if(companyRun) { companyRun=false; companyId=0L; start(index) }
         val request=career.pending.takeIf { index==-4 }
         career.pending=null
         if(requestSeries || demo || !canResume(index,request?.day ?: Flights.today(),request?.goal ?: 0,request?.fixed ?: false,request?.legacy ?: false)) start(index,request)
@@ -221,6 +243,7 @@ class GameCanvasView(context: Context, private val showMenu: () -> Unit) : View(
     }
 
     fun onPauseView() {
+        if(companyRun && companyId != 0L && company.settle(companyId,4,0)) companyId=0L
         active = false
         exporter.cancel()
         sharing = false
@@ -299,6 +322,16 @@ class GameCanvasView(context: Context, private val showMenu: () -> Unit) : View(
         val offset=abs(buf.reportDx)
         val fuel=buf[F.FUEL_LEFT]
         val score=buf[50].toInt()
+        if(companyRun) {
+            val outcome=if(assisted) 3 else if(buf[0].toInt()==4) 2 else 1
+            if(company.settle(companyId,outcome,score)) {
+                companyId=0L
+                award=company.outcomeText()
+                android.widget.Toast.makeText(context,award,android.widget.Toast.LENGTH_LONG).show()
+            }
+            performHapticFeedback(if(outcome==1) HapticFeedbackConstants.VIRTUAL_KEY else HapticFeedbackConstants.LONG_PRESS)
+            return
+        }
         if(buf[0].toInt()==4) {
             if(!assisted && !training && !archive)
                 career.failed(scenario,mission,day,offset,fuel,buf[F.CAUSE].toInt(),fixed)
@@ -471,7 +504,7 @@ class GameCanvasView(context: Context, private val showMenu: () -> Unit) : View(
                 paused && !training && !archive && ghostToggle.contains(x,y) -> { ghostEnabled=!ghostEnabled; return true }
                 paused -> return true
                 scenario!=10 && sas.contains(x,y) -> { sim.toggleSAS(); return true }
-                auto.contains(x,y) -> { clearInputs(); sim.toggleAutopilot(); return true }
+                auto.contains(x,y) -> { if(!companyRun) { clearInputs(); sim.toggleAutopilot() }; return true }
                 camera.contains(x,y) -> { sim.cycleCamera(); return true }
                 scenario==10 -> Unit
                 !fixed && scenario!=11 && slow.contains(x,y) -> { slowMo=!slowMo; return true }
@@ -552,9 +585,9 @@ class GameCanvasView(context: Context, private val showMenu: () -> Unit) : View(
             KeyEvent.KEYCODE_R -> retryFlight()
             KeyEvent.KEYCODE_N -> advanceFlight()
             KeyEvent.KEYCODE_M -> toggleSound()
-            KeyEvent.KEYCODE_1, KeyEvent.KEYCODE_2, KeyEvent.KEYCODE_3, KeyEvent.KEYCODE_4 -> start(keyCode-KeyEvent.KEYCODE_1)
-            KeyEvent.KEYCODE_T -> start(-1)
-            KeyEvent.KEYCODE_B -> start(-10)
+            KeyEvent.KEYCODE_1, KeyEvent.KEYCODE_2, KeyEvent.KEYCODE_3, KeyEvent.KEYCODE_4 -> if(!companyRun) start(keyCode-KeyEvent.KEYCODE_1)
+            KeyEvent.KEYCODE_T -> if(!companyRun) start(-1)
+            KeyEvent.KEYCODE_B -> if(!companyRun) start(-10)
             KeyEvent.KEYCODE_G -> ghostEnabled=!ghostEnabled
             KeyEvent.KEYCODE_ENTER -> if(flight) togglePause()
             else -> {
@@ -573,7 +606,7 @@ class GameCanvasView(context: Context, private val showMenu: () -> Unit) : View(
                     KeyEvent.KEYCODE_SPACE -> keyBoost=true
                     KeyEvent.KEYCODE_X -> keyCut=true
                     KeyEvent.KEYCODE_H -> sim.toggleSAS()
-                    KeyEvent.KEYCODE_P -> sim.toggleAutopilot()
+                    KeyEvent.KEYCODE_P -> if(!companyRun) sim.toggleAutopilot()
                     KeyEvent.KEYCODE_C -> sim.cycleCamera()
                     KeyEvent.KEYCODE_L -> sim.toggleLegs()
                     else -> return super.onKeyDown(keyCode,event)
