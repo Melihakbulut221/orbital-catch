@@ -220,10 +220,12 @@ class GameCanvasView(context: Context, private val showMenu: () -> Unit) : View(
             postInvalidateOnAnimation()
             return
         }
-        if(companyRun) { companyRun=false; companyId=0L; start(index) }
+        val fromCompany=companyRun
+        companyRun=false
+        companyId=0L
         val request=career.pending.takeIf { index==-4 }
         career.pending=null
-        if(requestSeries || demo || !canResume(index,request?.day ?: Flights.today(),request?.goal ?: 0,request?.fixed ?: false,request?.legacy ?: false)) start(index,request)
+        if(fromCompany || requestSeries || demo || !canResume(index,request?.day ?: Flights.today(),request?.goal ?: 0,request?.fixed ?: false,request?.legacy ?: false)) start(index,request)
         if(requestSeries) inSeries=true
         requestSeries=false
         if(demo) { sim.toggleAutopilot(); slowMo=false }
