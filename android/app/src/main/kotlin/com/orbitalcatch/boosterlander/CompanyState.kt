@@ -1,0 +1,88 @@
+package com.orbitalcatch.boosterlander
+
+/** Fictional arcade economy. All values are in thousands of imaginary credits. */
+internal data class CompanyContract(val flight: Int, val name: List<String>, val briefing: List<String>) {
+    fun title(lang: Int) = name[lang]
+    fun story(lang: Int) = briefing[lang]
+}
+
+internal object CompanyCampaign {
+    val chapters = listOf(
+        CompanyContract(0, listOf("First recovery", "İlk kurtarma", "Primeira recuperação"),
+            listOf("A tiny startup has one ship and an impatient board. Recover the booster to win the first contract.",
+                "Küçük bir girişimin tek aracı ve sabırsız bir yönetim kurulu var. İlk sözleşme için roketi güvenle kurtar.",
+                "Uma pequena empresa tem um veículo e um conselho impaciente. Recupere o foguete para o primeiro contrato.")),
+        CompanyContract(2, listOf("Commercial debut","Ticari başlangıç","Estreia comercial"),
+            listOf("A satellite operator wants proof of a reliable ground landing.","Bir uydu operatörü güvenilir bir kara inişi görmek istiyor.","Uma operadora de satélites exige um pouso em terra confiável.")),
+        CompanyContract(1, listOf("Investor roadshow","Yatırımcı turu","Roadshow"),
+            listOf("The board wants a public demonstration in the crosswind challenge.","Yönetim kurulu yan rüzgâr görevinde halka açık gösteri istiyor.","O conselho exige uma demonstração com vento cruzado.")),
+        CompanyContract(3,listOf("Ocean partnership","Okyanus ortaklığı","Parceria oceânica"),
+            listOf("The next fictional client requires recovery on the ocean platform.","Yeni hayalî müşteri okyanus platformunda kurtarma istiyor.","O novo cliente fictício exige recuperação na plataforma oceânica.")),
+        CompanyContract(-5,listOf("Night shift","Gece vardiyası","Turno noturno"),
+            listOf("A night-time recovery keeps a tight delivery promise.","Gece kurtarması teslimat sözünü tutmanızı sağlayacak.","Uma recuperação noturna mantém a promessa de entrega.")),
+        CompanyContract(-7,listOf("Weather crisis","Hava krizi","Crise climática"),
+            listOf("Your rivals are watching. Finish the storm challenge and restore confidence.","Rakipleriniz izliyor. Fırtına görevini tamamla, güveni yeniden kazan.","Seus rivais observam. Complete o desafio da tempestade e recupere a confiança.")),
+        CompanyContract(-8,listOf("Lunar expansion","Ay'a açılım","Expansão lunar"),
+            listOf("A fictional lunar colony offers your company its biggest opportunity.","Hayalî bir Ay kolonisi şirketine en büyük fırsatı sunuyor.","Uma colônia lunar fictícia oferece sua maior oportunidade.")),
+        CompanyContract(-9,listOf("The final frontier","Son sınır","A última fronteira"),
+            listOf("The board votes on the final Mars contract. One successful recovery seals the campaign.","Yönetim kurulu son Mars sözleşmesini oyluyor. Güvenli kurtarma hikâyeyi tamamlar.","O conselho vota o último contrato marciano. Uma recuperação segura encerra a campanha."))
+    )
+    fun cost(chapter: Int) = 30L + (chapter % chapters.size) * 8L
+    fun reward(chapter: Int) = 120L + (chapter % chapters.size) * 25L
+}
+
+internal data class CompanyState(
+    val cash: Long = 400, val cap: Long = 1200, val chapter: Int = 0,
+    val wins: Int = 0, val losses: Int = 0, val nextId: Long = 1,
+    val pending: Long = 0, val last: Int = 0, val lastCash: Long = 0,
+    val lastCap: Long = 0, val chart: List<Long> = listOf(1200), val insured: Boolean = false
+) {
+    val contract get() = CompanyCampaign.chapters[chapter % CompanyCampaign.chapters.size]
+    val expense get() = CompanyCampaign.cost(chapter)
+    val committedExpense get() = expense + if(insured) 15L else 0L
+    val payout get() = CompanyCampaign.reward(chapter)
+    val completed get() = chapter == CompanyCampaign.chapters.size
+    private fun track(newCap: Long) = (chart + newCap).takeLast(12)
+    fun recapitalize(): CompanyState {
+        if (cash >= expense || pending != 0L) return this
+        val value = (cap * 3 / 4).coerceAtLeast(100)
+        return copy(cash = cash + 250, cap = value, last = 5, lastCash = 250,
+            lastCap = value - cap, chart = track(value))
+    }
+    fun start(cover: Boolean = false): CompanyState {
+        val total = expense + if(cover) 15L else 0L
+        if (pending != 0L || cash < total || nextId >= Long.MAX_VALUE - 1) return this
+        return copy(cash = cash - total, pending = nextId, nextId = nextId + 1, insured = cover)
+    }
+    fun settle(id: Long, outcome: Int, score: Int): CompanyState {
+        if (id == 0L || id != pending || outcome !in 1..4) return this
+        val gain = if (outcome == 1) payout + (if (score >= 700) 25 else 0) else 0L
+        val value = when (outcome) {
+            1 -> (cap + cap / 10 + gain).coerceAtMost(1000000000L)
+            2 -> (cap * (if(insured) 88 else 80) / 100).coerceAtLeast(100)
+            3 -> cap // assisted demonstration earns nothing
+            else -> (cap * 9 / 10).coerceAtLeast(100) // interrupted contract
+        }
+        return copy(cash = (cash + gain).coerceAtMost(1000000000L), cap = value,
+            chapter = if (outcome == 1) (chapter + 1).coerceAtMost(CompanyCampaign.chapters.size) else chapter,
+            wins = if (outcome == 1) (wins + 1).coerceAtMost(1000000) else wins,
+            losses = if (outcome == 2) (losses + 1).coerceAtMost(1000000) else losses,
+            pending = 0, last = outcome, lastCash = gain - committedExpense, lastCap = value - cap, insured = false,
+            chart = track(value))
+    }
+    fun encode() = listOf(cash,cap,chapter,wins,losses,nextId,pending,last,lastCash,lastCap,if(insured) 1L else 0L).joinToString(",") + ";" + chart.joinToString(",")
+    companion object {
+        fun decode(value: String?): CompanyState? {
+            val parts = value?.split(';') ?: return null
+            if (parts.size != 2) return null
+            val v = parts[0].split(',').map { it.toLongOrNull() ?: return null }
+            val c = parts[1].split(',').map { it.toLongOrNull() ?: return null }
+            if (v.size != 11 || v[0] !in 0L..1000000000L || v[1] !in 100L..1000000000L ||
+                v[2] !in 0L..CompanyCampaign.chapters.size.toLong() || v[3] !in 0L..1000000L ||
+                v[4] !in 0L..1000000L || v[5] < 1L || v[6] < 0L || v[6] >= v[5] ||
+                v[7] !in 0L..5L || v[10] !in 0L..1L || (v[6] == 0L && v[10] == 1L) || v[8] !in -1000000000L..1000000000L || v[9] !in -1000000000L..1000000000L ||
+                c.size !in 1..12 || c.any { it !in 100L..1000000000L } || c.last() != v[1]) return null
+            return CompanyState(v[0],v[1],v[2].toInt(),v[3].toInt(),v[4].toInt(),v[5],v[6],v[7].toInt(),v[8],v[9],c,v[10]==1L)
+        }
+    }
+}
