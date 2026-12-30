@@ -47,6 +47,7 @@ internal class CompanyCareer(private val prefs: SharedPreferences) {
             3 -> t("Demo: no reward","Demo: ödül yok","Demo: sem prêmio")
             4 -> t("Contract interrupted","Sözleşme kesildi","Contrato interrompido")
             5 -> t("Rescue investment","Kurtarma yatırımı","Investimento de resgate")
+            6 -> t("Fleet service investment","Filo bakım yatırımı","Investimento na frota")
             else -> return ""
         }
         return "$title — " + t("cash","nakit","caixa") + " " + signed(s.lastCash) + "k • " +
@@ -61,7 +62,7 @@ internal class CompanyCareer(private val prefs: SharedPreferences) {
         val high=s.chart.maxOrNull() ?: s.cap
         val spark=s.chart.map { bars[if(high==low) 3 else (((it-low)*7/(high-low)).toInt().coerceIn(0,7))] }.joinToString("")
         val contract=s.contract
-        val body=market(s) + " " + spark + "\n" +
+        val body=market(s) + t("Reputation","İtibar","Reputação") + ": ${s.reputation}/100\n" + " " + spark + "\n" +
             t("Last outcomes","Son işlemler","Últimos resultados") + " • " + outcomeText() + "\n\n" +
             (if (s.completed) t("EPILOGUE • Commercial operations","EPİLOG • Ticari operasyonlar","EPÍLOGO • Operações comerciais")
             else t("CHAPTER","BÖLÜM","CAPÍTULO") + " ${s.chapter+1}/${CompanyCampaign.chapters.size}") +
@@ -77,7 +78,7 @@ internal class CompanyCareer(private val prefs: SharedPreferences) {
               "Hayalî kredi, gerçek para değildir. 100.000 sanal hisse.",
               "Créditos fictícios, sem dinheiro real. 100.000 ações imaginárias.")
         val builder=AlertDialog.Builder(context).setTitle(t("Orbital Catch • Company","Orbital Catch • Şirket","Orbital Catch • Empresa"))
-            .setMessage(body).setNegativeButton(t("Back","Geri","Voltar"),null)
+            .setNegativeButton(t("Back","Geri","Voltar"),null)
         if(s.cash<s.expense) {
             builder.setPositiveButton(t("Rescue investment","Kurtarma yatırımı","Investimento de resgate")) { _,_->
                 if (save(state.recapitalize())) show(context,launch)
@@ -97,6 +98,39 @@ internal class CompanyCareer(private val prefs: SharedPreferences) {
             if(id != 0L) launch(flight,id)
             else Toast.makeText(context,t("Save failed","Kayıt başarısız","Falha ao salvar"),Toast.LENGTH_LONG).show()
         }
-        builder.show()
+        val density=context.resources.displayMetrics.density
+        val margin=(22*density).toInt()
+        val layout=android.widget.LinearLayout(context).apply {
+            orientation=android.widget.LinearLayout.VERTICAL
+            setPadding(margin,margin/2,margin,margin/2)
+        }
+        val details=android.widget.TextView(context).apply {
+            text=body
+            textSize=16f
+            setTextIsSelectable(true)
+        }
+        layout.addView(details)
+        val fleetText=android.widget.TextView(context).apply {
+            text=t("Fleet service level","Filo bakım seviyesi","Nível de serviço da frota") +
+                ": ${s.fleet}/3\n" +
+                t("Invest in reusable fleet servicing to permanently reduce each contract's cost by 5k (minimum 20k).",
+                  "Her görev maliyetini kalıcı olarak 5k azaltmak için filo bakımına yatırım yap (asgari 20k).",
+                  "Invista no serviço da frota para reduzir o custo de cada contrato em 5k (mínimo de 20k).")
+            textSize=15f
+            setPadding(0,margin/2,0,0)
+        }
+        layout.addView(fleetText)
+        val investment=android.widget.Button(context).apply {
+            text=t("Invest","Yatırım yap","Investir") + " • " + n(s.investment) + "k"
+            isEnabled=s.fleet<3 && s.cash>=s.investment+s.expense
+        }
+        layout.addView(investment)
+        val scroll=android.widget.ScrollView(context).apply { addView(layout) }
+        val dialog=builder.setView(scroll).create()
+        investment.setOnClickListener {
+            if(save(state.investFleet())) { dialog.dismiss(); show(context,launch) }
+            else Toast.makeText(context,t("Save failed","Kayıt başarısız","Falha ao salvar"),Toast.LENGTH_LONG).show()
+        }
+        dialog.show()
     }
 }
