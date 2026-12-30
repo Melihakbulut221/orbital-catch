@@ -12,6 +12,7 @@ internal class FlightHud(@Suppress("UNUSED_PARAMETER") res: Resources, private v
     var goal=0
     var seriesNext=false
     var inSeries=false
+    var companyRun=false
     var chiefTarget=false
     var slowUsed=false
     var fixedSpeed=false
@@ -784,6 +785,7 @@ internal class FlightHud(@Suppress("UNUSED_PARAMETER") res: Resources, private v
         tmp.set(x-182,y-117,x+182,y+if(canReplay) 124f else 104f)
         box(c,tmp,0xf6091a2e.toInt(),0x907094b0.toInt(),17f)
         val mode=when {
+            companyRun -> L.t("COMPANY CONTRACT","ŞİRKET SÖZLEŞMESİ","CONTRATO DA EMPRESA")
             freeFlight -> L.t("FREE FLIGHT","SERBEST UÇUŞ","VOO LIVRE")
             legacyDaily -> L.t("ARCHIVE","ARŞİV","ARQUIVO")
             training -> if(b[F.ASSISTED]>.5f) L.t("DEMO", "GÖSTERİ", "DEMONSTRAÇÃO") else L.t("LESSON", "DERS", "LIÇÃO")+" 0$lessonIndex"
@@ -829,6 +831,7 @@ internal class FlightHud(@Suppress("UNUSED_PARAMETER") res: Resources, private v
         }
         label(c,info,x,y-27,14f,accent,true,maxW=320f)
         val tip=when {
+            companyRun && award.isNotEmpty() -> award
             b[F.ASSISTED]>.5f -> L.t("Your turn. Start from the same position.", "Sıra sende. Aynı konumdan başla.", "Sua vez. Comece da mesma posição.")
             won && freeFlight -> L.t("Retry with the same settings.","Aynı ayarlarla tekrar uç.","Repita com os mesmos ajustes.")
             won && legacyDaily -> L.t("Legacy challenge · No XP","Eski davet · XP verilmez","Desafio antigo · Sem XP")
@@ -861,16 +864,17 @@ internal class FlightHud(@Suppress("UNUSED_PARAMETER") res: Resources, private v
             tower -> L.t("Center the pins over the arms before descending.", "Alçalmadan önce pimleri kollarda ortala.", "Alinhe os pinos aos braços antes de descer.")
             else -> L.t("Center the marker before the final burn.", "Son frenden önce işareti ortala.", "Centralize o marcador antes de frear.")
         }
-        val showBest=won && !training && !archiveFlight && award.isNotEmpty()
+        val showBest=!companyRun && won && !training && !archiveFlight && award.isNotEmpty()
         if(showBest) label(c,if(record) L.t("NEW PERSONAL BEST", "YENİ KİŞİSEL REKOR", "NOVO RECORDE PESSOAL")+(if(oldBest>0) "   +"+(best-oldBest) else "") else L.t("PERSONAL BEST    $best pts", "REKORUN    $best puan", "RECORDE PESSOAL    $best pts")+(if(best>b[50].toInt()) "   (−"+(best-b[50].toInt())+")" else ""),x,y-4f,10f,muted,true,.08f,maxW=320f)
         label(c,tip,x,y+if(showBest) 17f else 8f,13.5f,if(award.isEmpty()) white else gold,true,maxW=326f)
         val assisted=b[F.ASSISTED]>.5f
         val forward=won && !assisted
         box(c,again,if(forward) glass else mint,if(forward) edge else 0)
         box(c,next,if(forward) mint else glass,if(forward) 0 else edge)
-        val retryText=if(assisted) L.t("TAKE CONTROL", "SEN DENE", "SUA VEZ") else L.t("RETRY", "TEKRAR", "REPETIR")
+        val retryText=if(companyRun) L.t("MENU","MENÜ","MENU") else if(assisted) L.t("TAKE CONTROL", "SEN DENE", "SUA VEZ") else L.t("RETRY", "TEKRAR", "REPETIR")
         label(c,retryText,again.centerX(),again.centerY(),12.5f,if(forward) white else ink,true,.06f,maxW=again.width()-9f)
         val nextLabel=when {
+            companyRun -> L.t("COMPANY","ŞİRKET","EMPRESA")
             assisted -> L.t("WATCH AGAIN", "YENİDEN İZLE", "VER DE NOVO")
             offerLesson -> L.scenario(practiceScenario).uppercase(L.locale)
             seriesNext && inSeries -> L.t("NEXT STAGE","SONRAKİ AŞAMA","PRÓXIMA ETAPA")
