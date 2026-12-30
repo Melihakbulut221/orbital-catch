@@ -1,0 +1,84 @@
+name: Company scripted arcade input win
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/company-story-career]
+    paths:
+      - 'tests/device-fixtures/CompanyScriptedWin.kt'
+      - 'tests/android_company_scripted_win.py'
+      - '.github/workflows/company-scripted-win.yml'
+permissions:
+  contents: read
+jobs:
+  fixture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Build disposable debug app and test-only instrumentation
+        run: |
+          test -e /dev/kvm
+          sudo chmod a+rw /dev/kvm
+          mkdir -p android/app/src/androidTest/kotlin/com/orbitalcatch/boosterlander
+          cp tests/device-fixtures/CompanyScriptedWin.kt android/app/src/androidTest/kotlin/com/orbitalcatch/boosterlander/
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path("android/app/build.gradle.kts")
+          s=p.read_text()
+          assert s.count('versionName = "1.6.0"')==1
+          p.write_text(s.replace('versionName = "1.6.0"', 'versionName = "1.6.0"\n    testInstrumentationRunner = "com.orbitalcatch.boosterlander.CompanyScriptedWin"'))
+          PY
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-37.0' 'build-tools;36.0.0' 'ndk;27.3.13750724' 'cmake;3.22.1' 'platform-tools' 'emulator' 'system-images;android-35;default;x86_64'
+          (cd android && ./gradlew --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest)
+          test -f android/app/build/outputs/apk/debug/app-debug.apk
+          test -f android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+      - name: Run focused fixture on isolated AOSP emulator
+        run: |
+          set -e
+          mkdir -p build/company-scripted-win
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          export ANDROID_USER_HOME="$RUNNER_TEMP/company-android-home"
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/company-avds"
+          export ANDROID_EMULATOR_HOME="$ANDROID_USER_HOME"
+          mkdir -p "$ANDROID_USER_HOME" "$ANDROID_AVD_HOME"
+          adb start-server
+          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --force --name companyqa --path "$ANDROID_AVD_HOME/companyqa.avd" --package 'system-images;android-35;default;x86_64'
+          test -f "$ANDROID_AVD_HOME/companyqa.avd/config.ini"
+          if [ ! -f "$ANDROID_AVD_HOME/companyqa.ini" ]; then
+            printf 'avd.ini.encoding=UTF-8\npath=%s\ntarget=android-35\n' "$ANDROID_AVD_HOME/companyqa.avd" > "$ANDROID_AVD_HOME/companyqa.ini"
+          fi
+          "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx companyqa
+          "$ANDROID_HOME/emulator/emulator" -avd companyqa -port 5554 -no-window -noaudio -no-boot-anim -no-snapshot -gpu software -feature -Vulkan -accel on -memory 2048 -cores 2 > build/company-scripted-win/emulator.log 2>&1 &
+          emulator_pid=$!
+          trap 'rc=$?; timeout 8 adb devices -l > build/company-scripted-win/adb-final.txt || true; ps -p "$emulator_pid" -o pid,stat,rss,etime,comm > build/company-scripted-win/emulator-process-final.txt || true; kill "$emulator_pid" 2>/dev/null || true; exit "$rc"' EXIT
+          sleep 5
+          kill -0 "$emulator_pid"
+          timeout 180 adb -s emulator-5554 wait-for-device
+          for i in $(seq 1 90); do
+            [ "$(timeout 8 adb -s emulator-5554 shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break
+            kill -0 "$emulator_pid"
+            sleep 2
+          done
+          test "$(timeout 8 adb -s emulator-5554 shell getprop sys.boot_completed | tr -d '\r')" = 1
+          timeout 10 adb -s emulator-5554 shell settings put global device_provisioned 1
+          timeout 10 adb -s emulator-5554 shell settings put secure user_setup_complete 1
+          timeout 10 adb -s emulator-5554 shell input keyevent KEYCODE_WAKEUP
+          timeout 10 adb -s emulator-5554 shell wm dismiss-keyguard
+          timeout 10 adb -s emulator-5554 shell input keyevent 82
+          timeout 60 adb -s emulator-5554 install -r android/app/build/outputs/apk/debug/app-debug.apk
+          timeout 60 adb -s emulator-5554 install -t -r android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          timeout 300 python3 -u tests/android_company_scripted_win.py
+      - name: Preserve fixture evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: scripted-arcade-win-not-human-touch
+          path: build/company-scripted-win
+          if-no-files-found: warn
+          retention-days: 7
