@@ -30,6 +30,8 @@ class GameCanvasView(context: Context, private val showMenu: () -> Unit) : View(
     internal var requestCompany = 0L
     private var companyId = 0L
     private var companyRun = false
+    private var companyResult = 0
+    private var companyScore = 0
     private val exporter = ReplayExporter(context)
     var sharing = false
         private set
@@ -210,6 +212,8 @@ class GameCanvasView(context: Context, private val showMenu: () -> Unit) : View(
         if(contractId != 0L) {
             companyId=contractId
             companyRun=true
+            companyResult=0
+            companyScore=0
             start(index)
             requestSeries=false
             career.pending=null
@@ -245,7 +249,10 @@ class GameCanvasView(context: Context, private val showMenu: () -> Unit) : View(
     }
 
     fun onPauseView() {
-        if(companyRun && companyId != 0L && company.settle(companyId,4,0)) companyId=0L
+        if(companyRun && companyId != 0L) {
+            val outcome=if(companyResult==0) 4 else companyResult
+            if(company.settle(companyId,outcome,companyScore)) companyId=0L
+        }
         active = false
         exporter.cancel()
         sharing = false
@@ -326,9 +333,14 @@ class GameCanvasView(context: Context, private val showMenu: () -> Unit) : View(
         val score=buf[50].toInt()
         if(companyRun) {
             val outcome=if(assisted) 3 else if(buf[0].toInt()==4) 2 else 1
+            companyResult=outcome
+            companyScore=score
             if(company.settle(companyId,outcome,score)) {
                 companyId=0L
                 award=company.outcomeText()
+                android.widget.Toast.makeText(context,award,android.widget.Toast.LENGTH_LONG).show()
+            } else if(companyId != 0L) {
+                award=L.t("Result save failed; returning to menu retries.","Sonuç kaydedilemedi; menüye dönünce yeniden denenecek.","Falha ao salvar resultado; voltar ao menu tenta novamente.")
                 android.widget.Toast.makeText(context,award,android.widget.Toast.LENGTH_LONG).show()
             }
             performHapticFeedback(if(outcome==1) HapticFeedbackConstants.VIRTUAL_KEY else HapticFeedbackConstants.LONG_PRESS)
